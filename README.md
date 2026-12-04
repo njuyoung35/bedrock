@@ -169,6 +169,13 @@ sudo nixos-install --flake github:njuyoung35/bedrock#mantle --no-root-passwd --r
 
 ### 3.5 첫 부팅 — Wi-Fi, 호스트 키, 시크릿
 
+첫 부팅 직후 접속은 **LAN IP**로 한다. 아직 Tailscale 인증 전이라 `mantle`/`100.x`는 없다.
+
+```bash
+ssh njuyoung35@<LAN-IP>    # 또는 ssh root@<LAN-IP>
+# 콘솔 비밀번호가 필요하면: ssh -t root@<LAN-IP> passwd njuyoung35
+```
+
 첫 부팅은 sops 시크릿이 없고, 호스트 키도 이제 막 생성된 상태다. **LAN/TTY로 들어가서**
 다음을 진행한다.
 
@@ -313,6 +320,8 @@ git grep -nE 'tskey-auth-[A-Za-z0-9]{8,}|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY|age1
 - SSH는 키 인증만. `PermitRootLogin = "prohibit-password"`, 비밀번호 로그인 금지.
 - `wheel`은 비밀번호 없이 sudo — SSH 키가 곧 root 권한이다. 키를 안전하게 관리한다.
 - root SSH 키는 복구 경로다. 평상시 배포/운영은 admin 계정 + sudo를 쓴다.
+- **관리자/root는 콘솔 비밀번호가 없다(SSH 키 전용).** 콘솔 로그인이 필요하면
+  `ssh -t root@<host> passwd njuyoung35`로 별도 설정한다.
 - dsh 컨테이너는 호스트 홈/`~/.ssh`를 마운트하지 않고, 전용 디렉터리 두 개만 쓴다.
 - 컨테이너 포트는 loopback에만 바인딩하고, 공인 인터페이스는 SSH 외 차단한다.
 - 이미지 태그는 버전 고정. `latest`/`admin-*`를 쓰지 않는다.

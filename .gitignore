@@ -16,3 +16,6 @@ result-*
 *.pem
 secrets/*.dec.*
 secrets/*.plain.*
+
+# NixOS ISO (로컬 설치 미디어, 커밋 금지)
+.nixos*.iso

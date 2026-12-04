@@ -103,6 +103,13 @@ NixOS가 Debian 루트 위에 덮여 `/usr/lib/systemd/systemd-sulogin-shell` �
 - 교훈: 공유 디스크에서 파티션을 disko `disk`로 다루면 destroy가 동작하지 않는다.
   파티션 설치는 **명시적 mkfs + nixos-install**이 안전하다. disko partition 지원은 후속 과제.
 
+**2026-12-04 USB 재설치 성공.** NixOS minimal ISO로 부팅해 p5를 `mkfs.ext4 -F`로 강제
+포맷하고 `nixos-install --flake github:...#mantle`로 설치했다. `mantle`이 부팅했고
+Ethernet `192.168.219.125`에서 admin/root SSH가 동작한다. p5는 새 ext4, p3 ESP는
+`/boot/efi`로 유지, p4/sda는 그대로다. `sops-install-secrets`, `tailscaled-autoconnect`,
+`docker-dsh`는 시크릿/auth key/env가 없어 failed 상태이며 이는 예상된 것이다. 콘솔
+비밀번호는 없어서(SSH 키 전용) 콘솔 로그인은 별도 `passwd` 설정이 필요하다.
+
 **사전 리뷰(같은 날).** 설치 전 독립 리뷰에서 다음을 지적했고 반영했다.
 
 - Caddy가 모든 인터페이스 `:80`에 열려 있으면 tailnet 구성원이 Host 헤더로 서비스 ACL을
