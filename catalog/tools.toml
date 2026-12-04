@@ -1,0 +1,58 @@
+# [SSoT] 도구 카탈로그.
+#
+# 이 파일이 "무엇을 설치하는가"의 유일한 선언이다. NixOS는 nixos/modules/base.nix가
+# 이 파일을 직접 읽어 environment.systemPackages를 파생하므로, 모듈 안에 패키지
+# 이름을 다시 적지 않는다. 향후 비-NixOS 머신(macOS/데비안)은 mise/chezmoi 투영이
+# 같은 파일을 읽어 같은 도구 집합을 재현한다.
+#
+# 스키마 (도구 이름 = TOML 테이블 키):
+#   layer = "cli" | "dev" | "gui"   분류. 지금은 전부 cli.
+#   nix   = nixpkgs attribute 이름   필수. base.nix가 이 키만 소비한다.
+#   mise  = mise/asdf backend 키     선택. 아직 실행되지 않는 투영용 메타데이터.
+#
+# 새 도구는 여기에만 추가한다. nix 키가 없는 항목은 NixOS에서 무시된다.
+
+[git]
+layer = "cli"
+nix = "git"
+mise = "git"
+
+[neovim]
+layer = "cli"
+nix = "neovim"
+mise = "neovim"
+
+[ripgrep]
+layer = "cli"
+nix = "ripgrep"
+mise = "ripgrep"
+
+[fd]
+layer = "cli"
+nix = "fd"
+mise = "fd"
+
+[fzf]
+layer = "cli"
+nix = "fzf"
+mise = "fzf"
+
+[just]
+layer = "cli"
+nix = "just"
+mise = "just"
+
+[tmux]
+layer = "cli"
+nix = "tmux"
+mise = "tmux"
+
+[curl]
+layer = "cli"
+nix = "curl"
+mise = "curl"
+
+[jq]
+layer = "cli"
+nix = "jq"
+mise = "jq"

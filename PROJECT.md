@@ -1,0 +1,155 @@
+# bedrock — 프로젝트 연대기
+
+> **이 문서 하나가 버전 관리다.**
+> `CHANGELOG.md`, semver 태그, Conventional Commits를 강제하지 않는다. 대신 "왜 지금
+> 이렇게 생겼는가"를 큰 흐름으로 남긴다. 커밋은 한 의도 단위로 자유롭게, 배포는
+> `git push` + `just deploy`로 한다. 릴리스 노트가 필요하면 이 문서의 해당 항목을 읽는다.
+
+---
+
+## 지금의 bedrock
+
+개인 소프트웨어 설정의 substrate. NixOS flake와 (앞으로) chezmoi dotfiles, 도구
+카탈로그를 한 저장소에 모은다. 현재는 **홈서버 1대를 원격 설치하고 Tailscale 위에서
+dsh를 구동하는 MVP**이며, 데스크톱/추가 서비스는 아직 범위 밖이다.
+
+- 저장소: <https://github.com/njuyoung35/bedrock>
+- 최초 구축일: 2026-12-04 (Asia/Seoul)
+- 검증 환경: Linux 컨테이너의 Nix 2.36, nixpkgs `27.05.20261201.c555305` (flake.lock 고정)
+- 실제 하드웨어 설치/부팅 검증: **아직 안 함** (vars.nix placeholder 상태)
+
+---
+
+## 연대기
+
+### 2026-12-04 — 서버 부트스트랩 MVP
+
+**배경.** NixOS 선언과 dotfiles가 흩어져 있었다. 홈서버를 새로 세우면서, 앞으로의
+모든 개인 소프트웨어 설정을 받아낼 "substrate"를 먼저 만든다. 이번 목표는 기능을
+많이 넣는 것이 아니라 **재현 가능한 최소 기준선**이다: 디스크를 선언적으로 파티셔닝하고,
+SSH/Tailscale로 원격 제어하고, 컨테이너 하나를 안전하게 띄운다.
+
+**만든 것.**
+
+- `flake.nix` — nixpkgs(nixos-unstable) / disko / sops-nix. `nixosConfigurations.home-server`
+  하나. 호스트 이름은 `vars.nix`에서 가져오며, justfile의 `host` 변수와 일치시킨다.
+- `catalog/tools.toml` — git, neovim, ripgrep, fd, fzf, just, tmux, curl, jq.
+  `base.nix`가 `builtins.fromTOML`로 직접 읽어 `environment.systemPackages`를 만든다.
+- `nixos/hosts/home-server/` — `vars.nix`(SSoT), `disko.nix`(GPT + EFI 1G + ext4),
+  `hardware.nix`(i5-14500/NVMe 가정), `default.nix`(모듈 조합, stateVersion 26.11).
+- `nixos/modules/base.nix` — systemd-boot, SSH 키 전용, root는 prohibit-password,
+  관리자/root authorizedKeys를 vars에서 주입, wheel NOPASSWD sudo.
+- `nixos/modules/networking.nix` — 방화벽(tailscale0 신뢰, SSH만 공인 허용), Tailscale
+  authKeyFile(sops), Caddy 가상호스트를 `vars.services` 서비스 맵에서 `lib.mapAttrs'`로 생성,
+  sing-box systemd 서비스(sops 설정 경로, TUN용 capability).
+- `nixos/modules/sops.nix` — 호스트 SSH Ed25519 키에서 age 유도, `tailscale_authkey`,
+  `dsh_env`, `singbox_config` 슬롯.
+- `nixos/modules/containers/dsh.nix` — Docker backend, 고정 태그
+  `devtools-0.2.2-rc.5`, `127.0.0.1:3080:3080`, 전용 볼륨 2개, `environmentFiles`.
+- `justfile`, `.sops.yaml`, `secrets/home-server.example.yaml`, README, 이 문서.
+
+**검증한 것.**
+
+| 항목 | 결과 |
+| --- | --- |
+| `nix flake check` | `all checks passed!` (NixOS config 전체 평가 포함) |
+| `systemPackages` | 카탈로그 9개가 모두 `pkgs.<nix>`로 반영됨 |
+| dsh | `image=…devtools-0.2.2-rc.5`, `ports=["127.0.0.1:3080:3080"]`, 볼륨 2개 |
+| Caddy | `http://dsh.<tailnetDomain>` vhost 자동 생성, `reverse_proxy 127.0.0.1:3080` |
+| Caddy 경계 | `listenAddresses=["127.0.0.1"]`, 생성 Caddyfile에 `bind 127.0.0.1` 확인 |
+| sops 변경 반영 | manifest에 `restartUnits`(docker-dsh/tailscaled-autoconnect/sing-box) 포함 |
+| sops 평문 가드 | 평문 파일을 넣으면 `sops:` assertion으로 `nix flake check` 실패 확인 |
+| placeholder 가드 | `just preflight`가 placeholder 상태에서 실패하는 것 확인 |
+| disko | `device == vars.disk.device` 평가 확인 |
+| 이미지 | `ghcr.io` manifest에 amd64/arm64 존재 확인 |
+| 평문 시크릿 | 저장소 내 실제 토큰/개인키 없음(placeholder만) |
+
+**사전 리뷰(같은 날).** 설치 전 독립 리뷰에서 다음을 지적했고 반영했다.
+
+- Caddy가 모든 인터페이스 `:80`에 열려 있으면 tailnet 구성원이 Host 헤더로 서비스 ACL을
+  우회할 수 있다 → `listenAddresses = [ "127.0.0.1" ]`로 loopback에만 bind.
+- `dsh_env`/`tailscale_authkey`를 바꿔도 컨테이너/autoconnect 유닛이 재시작되지 않는다
+  → `sops.secrets.*.restartUnits` 추가.
+- `validateSopsFiles`는 파일 해시만 갱신하고 복호화 가능성은 검증하지 않는다
+  → `secrets/home-server.yaml`에 `sops:` 메타데이터가 없으면 eval이 실패하는 assertion 추가.
+- placeholder 상태로 `just bootstrap`을 실행하면 디스크만 지우고 로그인 불가가 될 수 있다
+  → `just preflight`가 placeholder를 감지하면 bootstrap을 거부.
+- sops unit은 호스트 키 생성(`sshd-keygen`, multi-user)보다 먼저(sysinit) 실행된다
+  → 첫 부팅은 구조적으로 시크릿을 복호화할 수 없다. 첫 부팅은 LAN/콘솔로 들어가고,
+  첫 부팅부터 tailnet에 붙이려면 호스트 키를 `nixos-anywhere --extra-files`로 사전 주입한다.
+
+**중요한 결정.**
+
+1. **Nix 평가 시점의 SSoT 소비.** 도구 목록은 TOML을 `readFile`로 읽고, 호스트/서비스
+   값은 `specialArgs.vars`로 넘긴다. Nix 모듈에 값을 복제하지 않는다. 대신 flake 소스에
+   실제로 포함되도록 파일을 커밋해야 한다(특히 암호화된 시크릿).
+2. **Caddy는 loopback HTTP, TLS는 Tailscale Serve가 담당.** Caddy에 ts.net 인증서를
+   직접 발급하는 것은 불가능에 가깝다(공인 ACME 불가, 호스트 이름별 인증서 제약).
+   WireGuard가 전송 구간을 암호화하므로 내부 HTTP로 두고, 외부 HTTPS가 필요하면
+   Tailscale Services(`tailscale serve --service=svc:dsh --https=443`)가 TLS를 끝낸다.
+   Caddy는 `127.0.0.1:80`에만 bind해 tailnet의 Host 위조 우회를 막고, Tailscale Serve가
+   보내는 Host(`dsh.<tailnet>`)로 vhost를 매칭한다.
+3. **시크릿은 호스트 SSH 키에서 유도.** 별도 age 키를 복사하지 않아도 되지만, 첫 부팅
+   전에는 호스트 키가 없어 sops 파일을 만들 수 없다. 그래서 "설치 → 호스트 키 확인 →
+   sops 암호화/커밋 → 재배포"의 2단계 부트스트랩을 택했다. 암호화 파일이 없을 때는
+   예시 파일로 평가만 통과시키고, 실제 파일이 생기면 `validateSopsFiles`(해시)와
+   `sops:` 메타데이터 assertion이 켜진다. 대가: 첫 부팅에서 tailscale/dsh가 내려가
+   있을 수 있고, 시크릿 변경 시에는 `restartUnits`로 관련 유닛을 재시작한다.
+4. **root도 같은 SSH 키, wheel은 NOPASSWD sudo.** `nixos-anywhere`와 `nixos-rebuild
+   --use-remote-sudo`를 마찰 없이 쓰기 위한 선택. 대신 SSH 키가 곧 root 권한이라는
+   점을 README 보안 메모에 명시했다.
+5. **버전 관리는 이 문서 하나.** 도구/서비스가 늘 때마다 CHANGELOG 항목을 기계적으로
+   쪼개는 대신, 큰 결정과 다음 방향을 여기에 누적한다.
+6. **입력 고정.** `flake.lock`을 커밋하고, 컨테이너 이미지는 버전 태그로 고정한다.
+   `latest`/`admin-*` 금지.
+
+**알려진 한계 / 열린 질문.**
+
+- Tailscale Services 정의·호스트 승인은 관리 콘솔 수동 작업이다. Nix로 완전히 선언하지
+  않았다. `tailscale serve` 광고도 수동 한 줄이다. 자동화하려면 서비스 정의/승인 API와
+  tag identity가 필요하다.
+- 첫 부팅 전 시크릿 문제. sops unit(`Before=sysinit.target`)이 호스트 키 생성(multi-user)
+  보다 먼저 실행되므로, 시크릿을 미리 커밋해도 첫 부팅에서는 복호화할 수 없다. 첫 부팅은
+  LAN/콘솔 접근이 전제다. 호스트 키를 `nixos-anywhere --extra-files`로 미리 심으면
+  1단계 설치만으로 tailscale up까지 가능하다. 다음 마일스톤 후보.
+- 재설치하면 Tailscale 노드 identity가 바뀌어 IP가 바뀐다(기존 노드는 offline으로 남음).
+  `dsh.<tailnet>` 서비스 이름은 유지되지만, SSH는 새 MagicDNS 이름/IP로 해야 한다.
+  기존 노드 정리와 새 주소 확인 절차를 문서화해야 한다.
+- Caddy HTTPS는 Tailscale Services 의존. Tailscale 없이 LAN에서 HTTPS로 접근하는
+  경로는 아직 없다.
+- 관리자 계정에 콘솔 비밀번호가 없다(SSH 키 전용). 비상 접근 절차(물리 콘솔, 복구 키)는
+  아직 문서화하지 않았다.
+- sing-box는 서비스 골격만 있다. 실제 campus↔home 우회 설정과 라우팅 정책은 미정.
+- 백업/모니터링 없음.
+
+---
+
+## 운영 원칙 (느슨한 규약)
+
+- **커밋**: 한 커밋 = 한 의도. 메시지 형식은 자유. `fix:`, `feat:` 같은 prefix를
+  강제하지 않는다. 필요하면 본문에 왜를 적는다.
+- **버전/태그**: 릴리스 태그를 만들지 않는다. 배포 가능 상태 = `main` + `just deploy`.
+- **기록**: 구조/전제/결정이 바뀌면 이 문서에 새 날짜 항목을 추가한다. 오래된 항목은
+  지우지 않는다(역사가 곧 맥락).
+- **비밀**: 평문 시크릿은 어떤 형태로도 커밋하지 않는다. sops 암호문만 커밋한다.
+- **SSoT**: 도구는 `catalog/tools.toml`, 호스트/서비스 값은 `vars.nix`. 다른 파일에
+  복제하지 않는다.
+
+---
+
+## 다음 마일스톤
+
+1. **실제 설치** — `vars.nix` 실제 값 채우기, `just bootstrap`, 첫 부팅/SSH/Tailscale 확인.
+2. **시크릿 부트스트랩 자동화** — 호스트 키 사전 주입(`--extra-files`) 또는 1회용 age 키로
+   첫 부팅부터 tailscale up. "무접촉" 목표를 실제로 달성. 재설치 시 새 Tailscale 주소를
+   찾는 절차도 함께.
+3. **chezmoi/mise 투영** — `catalog/render.py`로 비-NixOS 머신에 같은 도구 집합 투영,
+   dotfiles를 이 저장소로 흡수.
+4. **서비스 확장** — QuickSilver 등 추가 컨테이너, Beszel/Homepage 모니터링, 백업.
+5. **네트워크 승격** — Tailscale Services 자동화, Caddy TLS/인증 계층, ACL 정리.
+
+---
+
+## 변경 기록
+
+- 2026-12-04 — 저장소 최초 구축. NixOS 서버 부트스트랩 MVP, 문서 체계 수립.

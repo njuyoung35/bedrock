@@ -1,0 +1,18 @@
+# Nix
+result
+result-*
+.direnv/
+.envrc
+
+# 편집기/OS
+.DS_Store
+*.swp
+
+# 시크릿: 암호화된 sops 파일은 커밋 대상이므로 여기서 제외하지 않는다.
+# 평문 복호화 산출물/키만 막는다.
+*.dec.yaml
+*.plain.yaml
+*.key
+*.pem
+secrets/*.dec.*
+secrets/*.plain.*
