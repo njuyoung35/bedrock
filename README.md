@@ -49,7 +49,7 @@ Windows·데이터와 디스크를 공유한다. 그래서 **파티션 보존 �
 | 무엇 | 파일 | 파생되는 것 |
 | --- | --- | --- |
 | 도구 목록 | [`catalog/tools.toml`](./catalog/tools.toml) | `environment.systemPackages` |
-| 호스트·서비스 메타데이터 | [`nixos/hosts/mantle/vars.nix`](./nixos/hosts/mantle/vars.nix) | disko 파티션, SSH 키, Tailscale 도메인, Caddy vhost, dsh 포트 |
+| 호스트·서비스 메타데이터 | [`nixos/hosts/mantle/vars.nix`](./nixos/hosts/mantle/vars.nix) | disko 파티션, SSH 키, Tailscale 도메인, Caddy vhost, dsh 포트·workspace 경로 |
 | 시크릿 | `secrets/mantle.yaml` (sops 암호문, 커밋) | `/run/secrets/{tailscale_authkey,dsh_env,singbox_config}` |
 
 > flake는 **git이 추적하는 파일만** 본다. 새 파일(특히 `secrets/mantle.yaml`)은
@@ -218,12 +218,13 @@ ssh njuyoung35@<LAN-IP>    # 또는 ssh root@<LAN-IP>
 
    ```bash
    ssh root@<LAN-IP>
-   git clone https://github.com/njuyoung35/bedrock /root/bedrock
-   cd /root/bedrock
+   mkdir -p /var/lib/dsh/workspace
+   git clone https://github.com/njuyoung35/bedrock /var/lib/dsh/workspace/bedrock
+   cd /var/lib/dsh/workspace/bedrock
    nix shell nixpkgs#sops -c env EDITOR=nvim sops secrets/mantle.yaml
    # dsh_env 블록에 KEY=VALUE 추가 → 저장하면 sops가 재암호화
    git add secrets/mantle.yaml && git commit -m "fill dsh_env" && git push
-   sudo nixos-rebuild switch --flake .#mantle
+   just rebuild
    ```
 
    또는 시크릿 반영 후 `sudo systemctl restart sops-install-secrets
@@ -314,17 +315,21 @@ git grep -nE 'tskey-auth-[A-Za-z0-9]{8,}|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY|age1
 | 명령 | 설명 |
 | --- | --- |
 | `just check` | `nix flake check` |
-| `just preflight` | vars placeholder 검사 (bootstrap이 자동 호출) |
-| `just bootstrap <ip>` | 최초 설치 (p5만 포맷, root@) |
+| `just preflight` | vars placeholder 검사 |
+| `just bootstrap <ip>` | 비활성화. USB ISO 수동 설치 사용 |
+| `sudo just workspace-migrate` | 기존 체크아웃을 공유 workspace로 이동, 이전 위치는 심볼릭 링크로 유지 |
+| `sudo just rebuild` | 현재 체크아웃의 flake로 mantle 호스트 재빌드 |
 | `just deploy <user>@<host>` | `nixos-rebuild switch` 원격 배포 |
 | `just secrets-edit` | mantle root. sops 편집 (저장 시 자동 재암호화) |
 | `just secrets-check` | 암호문 여부 + 실제 복호화 + `nix flake check` + 공백 검사 |
 | `just secrets-commit [msg]` | `secrets/mantle.yaml`만 커밋 |
-| `just secrets-deploy` | 로컬 `nixos-rebuild switch --flake .#mantle` |
+| `just secrets-deploy` | `just rebuild`와 같은 호스트 재빌드 |
 | `just secrets-verify` | sops 서비스, `/run/secrets`, docker-dsh, dsh HTTP 확인 |
 | `just secrets-apply [msg]` | check → commit → deploy → verify 일괄 |
 
-- **배포 = git push + `just deploy`.** 릴리스 태그/버전 파일은 두지 않는다.
+- 서버의 공유 체크아웃에서 수정한 내용은 **호스트에서 `sudo just rebuild`**로 적용한다.
+  개발 머신에서는 `just deploy <user>@<host>`를 쓸 수 있다. GitHub 동기화는 별도
+  `git commit`/`git push`로 수행한다. 릴리스 태그/버전 파일은 두지 않는다.
 - `catalog/tools.toml`에 도구를 추가하면 다음 배포에 자동 반영된다.
 - `vars.services`에 서비스를 추가하면 Caddy 가상호스트가 자동으로 생긴다.
 - 시크릿 갱신은 mantle root에서 `just secrets-edit` → `just secrets-apply`.
@@ -335,6 +340,45 @@ git grep -nE 'tskey-auth-[A-Za-z0-9]{8,}|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY|age1
   `sops.secrets.*.restartUnits`가 dsh/tailscale/sing-box를 재시작한다.
 - 재설치하면 호스트 SSH 키가 바뀐다. `.sops.yaml` 수신자를 새 키로 갱신하고 시크릿을
   다시 암호화해야 한다.
+
+### 공유 workspace와 bedrock 위치
+
+| 무엇 | mantle 호스트 | dsh 컨테이너 |
+| --- | --- | --- |
+| 공유 workspace | `/var/lib/dsh/workspace` | `/workspace` |
+| bedrock 체크아웃 (`BEDROCK_DIR`) | `/var/lib/dsh/workspace/bedrock` | `/workspace/bedrock` |
+| dsh 설정·상태 | `/var/lib/dsh/data` | `/root/.dsh` |
+
+`vars.workspace`가 양쪽 workspace 경로를 선언한다. dsh는 `/workspace`를 작업
+디렉터리로 시작한다. **dsh에서 `/workspace/bedrock`을 편집하고, mantle 호스트에서
+`sudo just rebuild`로 적용한다.** 컨테이너에는 호스트의 Nix 데몬·Docker 소켓·SSH 키를
+추가로 연결하지 않으므로, 재빌드 명령은 호스트에서 실행한다.
+
+기존 `/root/bedrock` 설치를 옮길 때는 변경된 파일을 기존 체크아웃에 먼저 반영한 뒤,
+호스트에서 실행한다. 대상 폴더가 이미 있으면 덮어쓰지 않는다. `.git`과 커밋하지 않은
+파일도 체크아웃 전체와 함께 이동하며, `/root/bedrock`에는 호환 심볼릭 링크를 남긴다.
+
+```bash
+cd /root/bedrock
+sudo just workspace-migrate
+cd /var/lib/dsh/workspace/bedrock
+sudo just rebuild
+sudo just secrets-verify
+```
+
+`justfile`은 자신의 위치로부터 flake 경로를 계산하므로, 이후에는 `/root/bedrock`에
+의존하지 않는다. 관리자 age 키는 기존 `/root/.config/sops/age/keys.txt`에 유지한다.
+호스트 전용 수정 명령은 mantle 여부·root 권한·읽기 전용 파일시스템을 검사한다.
+HTTP 검증은 4xx/5xx를 실패로 처리하므로, 컨테이너만 살아 있고 dsh 백엔드가 내려간
+502 상태를 성공으로 표시하지 않는다.
+
+### Tailscale SSH 접근
+
+`services.openssh.openFirewall = true`와 `tailscale0` 신뢰 설정으로 호스트의 SSH 22번은
+허용되어 있다. 여기에 **Tailscale 접근 정책에서 관리자 → mantle의 TCP 22번 허용**도
+필요하다. `svc:dsh`의 TCP 443번 허용은 호스트 SSH 허용과 별개다. ping/TSMP가 응답해도
+TCP 22번 접근이 허용되었다는 뜻은 아니다. 일반 OpenSSH를 사용하므로 Tailscale SSH
+기능(`tailscale up --ssh`)을 켤 필요는 없다.
 
 ### 보안 메모
 

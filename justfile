@@ -6,6 +6,8 @@
 # 시크릿 레시피는 mantle root에서 실행한다(root가 아니면 `sudo just ...`).
 
 host := "mantle"
+repo := justfile_directory()
+flake := repo + "#" + host
 sops := "nix --extra-experimental-features 'nix-command flakes' shell nixpkgs#sops -c sops"
 admin_age_key := "/root/.config/sops/age/keys.txt"
 
@@ -13,7 +15,60 @@ default:
     @just --list
 
 check:
-    nix flake check
+    nix flake check "{{repo}}"
+
+# 호스트 전용 작업. dsh에서는 편집하고, NixOS 적용은 mantle에서 실행한다.
+[private]
+host-ready:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ ! -e /etc/NIXOS || "$(hostname)" != "{{host}}" ]]; then
+        echo "이 명령은 mantle NixOS 호스트에서 실행하세요. dsh에서는 저장소를 편집하고 호스트에서 sudo just rebuild로 적용합니다." >&2
+        exit 1
+    fi
+    if [[ "$(id -u)" != 0 ]]; then
+        echo "호스트에서 sudo just로 실행하세요." >&2
+        exit 1
+    fi
+    mount_options="$(findmnt --noheadings --output OPTIONS --target "{{repo}}")"
+    case ",${mount_options}," in
+        *,ro,*|*,emergency_ro,*)
+            echo "저장소 파일시스템이 읽기 전용입니다. 디스크/파일시스템을 복구한 뒤 다시 실행하세요." >&2
+            exit 1
+            ;;
+    esac
+
+# 현재 체크아웃의 flake로 호스트를 재빌드한다. /root/bedrock에 의존하지 않는다.
+rebuild: host-ready
+    nixos-rebuild switch --flake "{{flake}}"
+
+# 기존 체크아웃을 이미 공유 중인 workspace로 이동한다. 이전 위치는 호환 심볼릭 링크.
+workspace-migrate: host-ready
+    #!/usr/bin/env bash
+    set -euo pipefail
+    source_dir="$(readlink -f -- "{{repo}}")"
+    destination="$(nix eval --raw "{{repo}}#nixosConfigurations.{{host}}.config.environment.variables.BEDROCK_DIR")"
+    if [[ "${source_dir}" == "${destination}" ]]; then
+        echo "이미 공유 workspace에 있습니다: ${destination}"
+        exit 0
+    fi
+    if [[ -e "${destination}" || -L "${destination}" ]]; then
+        echo "대상이 이미 존재해 이동하지 않습니다: ${destination}" >&2
+        exit 1
+    fi
+    mkdir -p -- "$(dirname -- "${destination}")"
+    if [[ "$(stat -c %d -- "${source_dir}")" != "$(stat -c %d -- "$(dirname -- "${destination}")")" ]]; then
+        echo "원본과 workspace가 다른 파일시스템입니다. 별도 복사/검증이 필요합니다." >&2
+        exit 1
+    fi
+    mv -T -- "${source_dir}" "${destination}"
+    if ! ln -s -- "${destination}" "${source_dir}"; then
+        mv -T -- "${destination}" "${source_dir}"
+        exit 1
+    fi
+    echo "호스트: ${destination}"
+    echo "이전 경로: ${source_dir} → ${destination}"
+    echo "호스트에서 cd \"${destination}\" 후 sudo just rebuild를 실행하세요."
 
 # vars.nix placeholder가 남아 있으면 bootstrap을 거부한다(디스크 삭제 사고 방지).
 preflight:
@@ -30,27 +85,26 @@ bootstrap target:
     @echo "이 호스트는 nixos-anywhere 대신 USB NixOS ISO 수동 설치를 사용하세요 (README 3.4)."; exit 1
 
 deploy target:
-    nixos-rebuild switch --flake .#{{host}} --target-host {{target}} --use-remote-sudo
+    nixos-rebuild switch --flake "{{flake}}" --target-host "{{target}}" --use-remote-sudo
 
 # ── 시크릿(mantle.yaml) ──────────────────────────────────────────────────────
 # mantle root에서 실행한다. sops 편집기는 저장할 때 자동으로 재암호화한다.
 # sops CLI는 nix shell로 실행하므로 시스템에 sops가 없어도 된다.
-secrets-edit:
+secrets-edit: host-ready
     env EDITOR=nvim SOPS_AGE_KEY_FILE={{admin_age_key}} {{sops}} secrets/mantle.yaml
 
 # 암호문 여부 → 실제 복호화 → flake 평가 → 공백 검사
-secrets-check:
+secrets-check: host-ready
     @grep -q '^sops:' secrets/mantle.yaml
     env SOPS_AGE_KEY_FILE={{admin_age_key}} {{sops}} --decrypt secrets/mantle.yaml >/dev/null
-    nix flake check
+    nix flake check "{{repo}}"
     git diff --check
 
 secrets-commit msg="chore: update mantle secrets":
     git add secrets/mantle.yaml
     git -c user.name="njuyoung35" -c user.email="njuyoung35@gmail.com" commit -m "{{msg}}"
 
-secrets-deploy:
-    nixos-rebuild switch --flake .#{{host}}
+secrets-deploy: rebuild
 
 secrets-verify:
     systemctl is-active sops-install-secrets
@@ -60,7 +114,7 @@ secrets-verify:
     test -s /run/secrets/singbox_config && echo "singbox_config OK"
     systemctl is-active docker-dsh
     docker ps
-    curl -s -o /dev/null -w 'dsh:%{http_code}\n' http://127.0.0.1:3080/
+    curl --fail --silent --show-error --max-time 10 --output /dev/null --write-out 'dsh:%{http_code}\n' http://127.0.0.1:3080/
 
 # 수정 후 한 번에: check → commit → deploy → verify
 secrets-apply msg="chore: update mantle secrets":

@@ -30,6 +30,13 @@ in
   timeZone = "Asia/Seoul";
   locale = "en_US.UTF-8";
 
+  # 같은 workspace를 호스트와 dsh에서 각각 이 경로로 본다.
+  # bedrock 체크아웃은 hostPath/bedrock, containerPath/bedrock에 해당한다.
+  workspace = {
+    hostPath = "/var/lib/dsh/workspace";
+    containerPath = "/workspace";
+  };
+
   admin = {
     name = adminName;
 

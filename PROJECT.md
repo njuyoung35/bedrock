@@ -25,6 +25,28 @@ Wi-Fi only)을 NixOS 홈서버로 전환하고, Tailscale 위에서 dsh를 구�
 
 ## 연대기
 
+### 2026-12-05 — bedrock 공유 workspace 운영 경로
+
+**구현 변경.** 기존 dsh workspace 볼륨 안에 bedrock 체크아웃을 두기로 했다. 호스트는
+`/var/lib/dsh/workspace/bedrock`, dsh는 `/workspace/bedrock`으로 같은 파일을 본다.
+`vars.workspace`에서 양쪽 workspace 경로를 선언하고 각 환경에 `BEDROCK_DIR`을 준다.
+dsh의 시작 작업 디렉터리는 `/workspace`다.
+
+`just rebuild`는 justfile의 실제 위치를 기준으로 flake를 선택한다. `just workspace-migrate`는
+기존 체크아웃 전체를 같은 파일시스템의 workspace로 옮기고 이전 위치에 호환 심볼릭 링크를
+남긴다. 대상이 존재하면 덮어쓰지 않는다. dsh는 파일을 편집하고, 호스트에서 root로 NixOS를
+재빌드한다. 관리자 age 키는 공유 workspace 밖의 기존 경로에 유지한다.
+
+**운영 검사 보완.** 호스트 전용 수정 명령은 mantle/root 여부와 `ro`/`emergency_ro`를
+검사한다. dsh HTTP 검증은 4xx/5xx에서 실패하도록 바꿨다. `svc:dsh:443` 접근 허용과
+호스트 SSH 22번의 Tailscale 접근 정책은 별도임을 README에 명시했다.
+
+**실서버에서 관찰한 상태.** Wi-Fi LAN `192.168.219.134`의 SSH는 접속 가능했고, SSH는
+모든 주소의 22번에서 수신 중이며 호스트 방화벽도 허용했다. Tailscale에 내려온 필터는
+dsh 서비스의 443번만 허용했다. 01:15경 NVMe controller internal error와 쓰기 I/O 오류,
+ext4 journal abort가 발생해 루트에 `emergency_ro`가 표시됐고 dsh는 502를 반환했다.
+이 항목은 진단 기록이며, 파일 이동·재빌드·디스크 복구가 완료됐다는 의미는 아니다.
+
 ### 2026-12-04 — 서버 부트스트랩 MVP
 
 **배경.** NixOS 선언과 dotfiles가 흩어져 있었다. 홈서버를 새로 세우면서, 앞으로의
