@@ -1,8 +1,8 @@
-# sops-nix: mantle 호스트 SSH Ed25519 공개키를 age 수신자로 사용한다.
-# sops-nix는 같은 키(/etc/ssh/ssh_host_ed25519_key)로 복호화한다.
-# 관리자 age 키를 추가하려면 아래 age: 목록에 함께 넣는다.
+# sops-nix: mantle 호스트 SSH Ed25519 키에서 유도한 age 공개키를 수신자로 사용한다.
+# sops-nix는 같은 키(/etc/ssh/ssh_host_ed25519_key)를 age identity로 import해 복호화한다.
+# (sops-nix 서비스는 SSH recipient를 직접 처리하지 못해 age recipient를 쓴다.)
 creation_rules:
   - path_regex: secrets/mantle\.yaml$
     key_groups:
       - age:
-          - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDh/RXAOMKjFzvQ/a7Zff6DChAI0L9ZTz5+ulW0X1BUm
+          - age12ch6zw80l3rmxldyerrdk50fmte0n0l7d0dhlt8p5nrxtka4hgvquexwu0
