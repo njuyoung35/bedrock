@@ -22,7 +22,7 @@ Windows·데이터와 디스크를 공유한다. 그래서 **파티션 보존 �
 | 부팅 | UEFI, **현재 Secure Boot enabled** → 설치 전 BIOS에서 disable 필요 |
 | 부트로더 | GRUB (ESP에 EFI 바이너리, 커널/initrd는 ext4 `/boot`) |
 | 디스크 | WD Blue SN570 1TB `nvme0n1` 공유. Windows(sda)·데이터(p4)는 불가침 |
-| 설치 | **USB NixOS ISO 수동 설치** (p5를 `mkfs.ext4 -F`로 명시 포맷). nixos-anywhere 경로는 아래 이유로 보류 |
+| 설치 | **USB NixOS ISO 수동 설치 완료** (2026-12-04, p5를 `mkfs.ext4 -F`로 명시 포맷). 재설치는 §3.4 |
 | 네트워크 | NetworkManager(Wi-Fi), Tailscale, Caddy(loopback), Tailscale Serve/Services |
 | 시크릿 | sops-nix, 호스트 SSH Ed25519 키에서 age 키 유도 |
 | 컨테이너 | Docker + `ghcr.io/smanx/deepseek-harness:devtools-0.2.2-rc.5` |
@@ -36,7 +36,7 @@ Windows·데이터와 디스크를 공유한다. 그래서 **파티션 보존 �
 | `nvme0n1p2` 127M | Windows 예약/복구 추정 | 건드리지 않음 |
 | `nvme0n1p3` 100M vfat | 기존 Debian ESP (`/boot/efi`) | **포맷하지 않고 그대로 마운트** (GRUB만 추가) |
 | `nvme0n1p4` 465.7G NTFS | Windows 데이터(D/E) | **건드리지 않음** |
-| `nvme0n1p5` 232.8G ext4 | Debian 루트 (현재 98% 사용) | **이 파티션만 포맷** |
+| `nvme0n1p5` 232.8G ext4 | NixOS 루트 (현재 7.8G/229G 사용) | 재설치 시 **이 파티션만 포맷** |
 | `nvme0n1p6` 7.5G swap | Debian swap | **포맷하지 않고 재사용** |
 
 - Windows Boot Manager는 `sda2`(PARTUUID `e949…`)에 있다. `nvme0n1p3`는 Debian ESP이므로
@@ -61,15 +61,17 @@ Windows·데이터와 디스크를 공유한다. 그래서 **파티션 보존 �
 
 ### 2.1 백업 — **필수**
 
-- `nvme0n1p5`(Debian 루트)를 포맷한다. 현재 211G/229G 사용 중이다. Docker 볼륨, 홈,
-  `/var/lib` 등 필요한 데이터를 **먼저 백업**한다.
+- 재설치하면 `nvme0n1p5`(현재 NixOS 루트)를 포맷한다. Docker 볼륨(`/var/lib/dsh`),
+  홈, `/var/lib` 등 필요한 데이터를 **먼저 백업**한다. 최초 전환 당시 이 파티션은
+  Debian 루트였고 211G/229G를 쓰고 있었다(현재는 7.8G/229G).
 - `sda`와 `nvme0n1p4`는 건드리지 않지만, 백업 없이 진행하지 않는다.
-- 현재 Debian에는 Docker(`njuyoung35`는 docker 그룹)와 여러 서비스가 돌고 있다.
+- 지금은 Debian이 아니라 NixOS가 이 파티션에서 돌고 있다. 백업 대상도 NixOS 상태다
+  (dsh 볼륨, `/var/lib/dsh/workspace`의 체크아웃, sops 관리자 age 키).
 
 ### 2.2 Secure Boot 끄기 — **필수**
 
-현재 `mokutil --sb-state` → `SecureBoot enabled`. NixOS GRUB는 서명되지 않았으므로
-이 상태로는 부팅되지 않는다.
+전환 전 이 노트북은 `mokutil --sb-state` → `SecureBoot enabled`였다. NixOS GRUB는
+서명되지 않았으므로 **Secure Boot가 켜져 있으면 부팅되지 않는다.**
 
 1. 재부팅 후 BIOS(F2) → Security → Secure Boot → **Disabled**.
 2. Windows BitLocker가 켜져 있다면 복구 키를 먼저 확인한다(현재 NTFS로 보아 BitLocker는
@@ -79,33 +81,11 @@ Windows·데이터와 디스크를 공유한다. 그래서 **파티션 보존 �
 > Secure Boot를 유지해야 한다면 `lanzaboote`(서명된 systemd-boot/UKI)가 필요하다. 100M
 > ESP와 68M 여유로는 UKI 1개도 빠듯해 이번 MVP 범위에서는 권장하지 않는다.
 
-### 2.3 현재 Debian에 root SSH 키 추가 — **nixos-anywhere 사용 시**
+### 2.3 설치 네트워크
 
-현재 `root@192.168.219.134`는 publickey/password 모두 거부되고, `njuyoung35`는
-`sudo`에 비밀번호가 필요하다. `nixos-anywhere`는 root SSH가 필요하므로, 서버에서
-한 번만 실행한다(비밀번호 입력).
-
-```bash
-sudo mkdir -p /root/.ssh
-sudo cp ~/.ssh/authorized_keys /root/.ssh/authorized_keys
-sudo chown -R root:root /root/.ssh
-sudo chmod 700 /root/.ssh
-sudo chmod 600 /root/.ssh/authorized_keys
-```
-
-USB NixOS ISO로 직접 설치하는 경로라면 이 단계는 필요 없다.
-
-### 2.4 설치 네트워크 — Wi-Fi-only 주의
-
-이 노트북은 현재 Wi-Fi(`wlp0s20f3`, `Sagrada F_5G`)로만 연결되어 있다.
-`nixos-anywhere`는 kexec 후 NixOS 설치 환경으로 재부팅하는데, **그 환경에는 Wi-Fi
-프로필이 없어 네트워크가 끊길 수 있다.** 다음 중 하나를 준비한다.
-
-- USB-C Ethernet 어댑터(가장 간단)
-- Android USB 테더링(폰에서 USB 테더링 켜고 노트북에 연결)
-- **NixOS USB ISO로 부팅해 직접 설치** (Wi-Fi를 설치 환경에서 연결)
-
-Wi-Fi만으로 kexec 설치를 강행하지 않는다.
+이 노트북은 Wi-Fi only다. USB ISO로 부팅한 설치 환경에서는 Ethernet, Android USB
+테더링, 또는 TTY `nmtui`로 Wi-Fi를 직접 연결한다. 설치 환경은 부팅할 때마다 새로
+구성되므로 Wi-Fi 프로필이 남아 있지 않다고 가정한다.
 
 ---
 
@@ -134,18 +114,15 @@ just preflight
 just check
 ```
 
-`just preflight`는 placeholder가 남아 있으면 `bootstrap`을 거부한다. 현재는 통과해야
-한다. `nix flake check`도 통과해야 한다.
+`just preflight`는 placeholder/PARTUUID 형식만 검사한다. 현재는 통과해야 한다.
+`nix flake check`도 통과해야 한다.
 
-### 3.3 nixos-anywhere — **현재 사용 금지**
+### 3.3 nixos-anywhere 경로 — **제거됨**
 
-2026-12-04 실제 설치에서 disko가 **p5를 wipefs하지 않고** 기존 Debian ext4 위에 NixOS를
-덮었다. 원인은 disko의 `disk-deactivate`가 파티션(p5)을 top-level disk로 보지 않아
-destroy를 건너뛰고, filesystem `_create`도 기존 ext4를 보고 `mkfs`를 생략한 것이다.
-그 결과 부팅 중 Debian의 `/usr/lib/systemd/systemd-sulogin-shell`을 실행하려다 실패했다.
-
-`just bootstrap`은 이 호스트에서 비활성화했다. **USB NixOS ISO로 3.4를 사용한다.**
-(다른 호스트/whole-disk에서는 nixos-anywhere를 쓸 수 있다.)
+초기 설치에는 `nixos-anywhere`를 썼지만, 공유 디스크에서 disko가 p5를 wipefs하지 않고
+기존 Debian ext4 위에 NixOS를 덮어 부팅이 깨졌다(PROJECT.md 2026-12-04). 이후
+`just bootstrap`과 nixos-anywhere 안내를 저장소에서 제거했고, disko의 `destroy`도
+`false`로 내렸다. 설치와 재설치는 **§3.4 하나만** 쓴다.
 
 ### 3.4 USB NixOS ISO로 직접 설치 (현재 유일한 경로)
 
@@ -233,7 +210,7 @@ ssh njuyoung35@<LAN-IP>    # 또는 ssh root@<LAN-IP>
 > **호스트 키 타이밍.** sops는 `Before=sysinit.target`, 호스트 키는 multi-user의
 > `sshd-keygen`에서 생성된다. 그래서 **시크릿을 미리 커밋해도 첫 부팅에서는 복호화가
 > 실패**한다. 첫 부팅은 항상 시크릿 없이 TTY/LAN으로 들어간다. 첫 부팅부터 Tailscale을
-> 살리려면 호스트 키를 `nixos-anywhere --extra-files`로 미리 심는 별도 경로가 필요하다.
+> 살리려면 설치 전에 호스트 SSH 키를 파티션에 미리 심어두는 별도 절차가 필요하다.
 
 ### 3.6 접속
 
@@ -315,17 +292,16 @@ git grep -nE 'tskey-auth-[A-Za-z0-9]{8,}|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY|age1
 | 명령 | 설명 |
 | --- | --- |
 | `just check` | `nix flake check` |
-| `just preflight` | vars placeholder 검사 |
-| `just bootstrap <ip>` | 비활성화. USB ISO 수동 설치 사용 |
+| `just preflight` | vars placeholder/PARTUUID 검사 |
 | `sudo just workspace-migrate` | 기존 체크아웃을 공유 workspace로 이동, 이전 위치는 심볼릭 링크로 유지 |
 | `sudo just rebuild` | 현재 체크아웃의 flake로 mantle 호스트 재빌드 |
 | `just deploy <user>@<host>` | `nixos-rebuild switch` 원격 배포 |
-| `just secrets-edit` | mantle root. sops 편집 (저장 시 자동 재암호화) |
-| `just secrets-check` | 암호문 여부 + 실제 복호화 + `nix flake check` + 공백 검사 |
-| `just secrets-commit [msg]` | `secrets/mantle.yaml`만 커밋 |
-| `just secrets-deploy` | `just rebuild`와 같은 호스트 재빌드 |
-| `just secrets-verify` | sops 서비스, `/run/secrets`, docker-dsh, dsh HTTP 확인 |
-| `just secrets-apply [msg]` | check → commit → deploy → verify 일괄 |
+| `sudo just secrets-edit` | mantle root. sops 편집 (저장 시 자동 재암호화) |
+| `sudo just secrets-check` | 암호문 여부 + 실제 복호화 + `nix flake check` + 공백 검사 |
+| `just secrets-commit [msg]` | `secrets/mantle.yaml`만 커밋 (sudo 불필요) |
+| `sudo just secrets-deploy` | `just rebuild`와 같은 호스트 재빌드 |
+| `sudo just secrets-verify` | sops 서비스, `/run/secrets`, docker-dsh, dsh HTTP 확인 |
+| `sudo just secrets-apply [msg]` | check → commit → deploy → verify 일괄 |
 
 - 서버의 공유 체크아웃에서 수정한 내용은 **호스트에서 `sudo just rebuild`**로 적용한다.
   개발 머신에서는 `just deploy <user>@<host>`를 쓸 수 있다. GitHub 동기화는 별도
@@ -372,13 +348,43 @@ sudo just secrets-verify
 HTTP 검증은 4xx/5xx를 실패로 처리하므로, 컨테이너만 살아 있고 dsh 백엔드가 내려간
 502 상태를 성공으로 표시하지 않는다.
 
-### Tailscale SSH 접근
+### Tailscale SSH 접근 — 22번이 막힐 때
 
-`services.openssh.openFirewall = true`와 `tailscale0` 신뢰 설정으로 호스트의 SSH 22번은
-허용되어 있다. 여기에 **Tailscale 접근 정책에서 관리자 → mantle의 TCP 22번 허용**도
-필요하다. `svc:dsh`의 TCP 443번 허용은 호스트 SSH 허용과 별개다. ping/TSMP가 응답해도
-TCP 22번 접근이 허용되었다는 뜻은 아니다. 일반 OpenSSH를 사용하므로 Tailscale SSH
-기능(`tailscale up --ssh`)을 켤 필요는 없다.
+호스트 쪽은 이미 열려 있다. `networking.firewall.trustedInterfaces = [ "tailscale0" ]`가
+tailscale0을 통째로 신뢰하고, `services.openssh.openFirewall = true`가 22번을 모든
+인터페이스에 허용한다. 그래서 **재빌드로는 해결되지 않는다.** 막는 계층은 Tailscale의
+패킷 필터(접근 정책)다.
+
+mantle 안에서 진단한다.
+
+```bash
+ss -tlnp | grep ':22'                          # sshd가 전 주소 :22에 listen하는지
+sudo tailscale ip -4                           # 접속에 쓸 tailnet 주소
+sudo nft list ruleset | grep -A4 tailscale     # 'iifname "tailscale0" accept' 확인
+sudo tailscale ping <client>                   # TSMP. 응답해도 TCP 22 허용은 아니다
+```
+
+`tailscale ping`은 되는데 TCP 22가 안 되면 접근 정책 문제다. 관리 콘솔 →
+**Access Controls**에서 관리자 → mantle의 22번을 허용한다.
+
+```jsonc
+{
+  "grants": [
+    // dsh 웹(TLS는 Tailscale Serve가 종료)
+    { "src": ["autogroup:admin"], "dst": ["tag:server"], "ip": ["443"] },
+    // 호스트 SSH — svc:dsh:443과 별개 항목이다
+    { "src": ["autogroup:admin"], "dst": ["tag:server"], "ip": ["22"] }
+  ]
+}
+```
+
+mantle에 `tag:server`가 없으면 `"dst"`를 `["mantle"]` 또는 `["*"]`로 바꾼다. 정책은
+서버에서 즉시 적용되므로 **재빌드도, tailscaled 재시작도 필요 없다.** 갱신 후
+클라이언트에서 `tailscale status`로 mantle 주소를 확인하고 접속한다.
+
+증상 구분: `Connection timed out`은 필터 드롭, `Connection refused`는 필터를 통과한
+뒤 sshd가 없거나 포트가 닫힌 경우다. 일반 OpenSSH를 쓰므로 `tailscale up --ssh`
+(Tailscale SSH)를 켤 필요는 없다.
 
 ### 보안 메모
 
@@ -400,10 +406,14 @@ TCP 22번 접근이 허용되었다는 뜻은 아니다. 일반 OpenSSH를 사�
 
 ## 6. 다음 단계
 
-- 실제 설치 후 TTY/Wi-Fi/Tailscale/dsh/Caddy 동작 검증
+설치는 끝났다(§3.4, 2026-12-04). 남은 일은 다음과 같다.
+
+- **Tailscale 접근 정책 정리** — 관리자 → mantle TCP 22 허용을 `svc:dsh:443`과 별도
+  항목으로 명시. 호스트 방화벽은 이미 열려 있으므로 콘솔 정책만 고치면 된다
+  (위 "Tailscale SSH 접근 — 22번이 막힐 때").
 - 첫 부팅부터 tailnet에 붙는 호스트 키 사전 주입 자동화
 - chezmoi dotfiles 및 `catalog/render.py`(비-NixOS 투영), mise/metapac 연동
-- 추가 서비스(QuickSilver 등)와 모니터링(Beszel/Homepage)
+- 추가 서비스(QuickSilver 등), 모니터링(Beszel/Homepage), 백업
 - Secure Boot를 유지해야 할 경우 lanzaboote/UKI 설계
 
 자세한 배경·결정·열린 질문은 [`PROJECT.md`](./PROJECT.md)에 이어서 기록한다.

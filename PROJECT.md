@@ -18,8 +18,9 @@ Wi-Fi only)을 NixOS 홈서버로 전환하고, Tailscale 위에서 dsh를 구�
 - 저장소: <https://github.com/njuyoung35/bedrock>
 - 최초 구축일: 2026-12-04 (Asia/Seoul)
 - 검증 환경: Linux 컨테이너의 Nix 2.36, nixpkgs `27.05.20261201.c555305` (flake.lock 고정)
-- 실제 대상 확인: Debian 13, i5-8265U, 23GB, WD Blue SN570 1TB 공유 디스크,
-  Secure Boot enabled, Wi-Fi only. 설치/부팅은 **아직 안 함**.
+- 현재 대상: NixOS 26.11, i5-8265U, 23GB, WD Blue SN570 1TB 공유 디스크, Wi-Fi only.
+  **USB ISO 수동 설치로 부팅 완료**(2026-12-04). dsh는 mantle의 Docker 컨테이너에서
+  돌고 있고, 그 컨테이너의 `/workspace`는 호스트 `/var/lib/dsh/workspace`를 본다.
 
 ---
 
@@ -46,6 +47,18 @@ dsh의 시작 작업 디렉터리는 `/workspace`다.
 dsh 서비스의 443번만 허용했다. 01:15경 NVMe controller internal error와 쓰기 I/O 오류,
 ext4 journal abort가 발생해 루트에 `emergency_ro`가 표시됐고 dsh는 502를 반환했다.
 이 항목은 진단 기록이며, 파일 이동·재빌드·디스크 복구가 완료됐다는 의미는 아니다.
+
+**nixos-anywhere 경로 제거.** USB ISO 설치가 확정됐으므로 `just bootstrap`과
+nixos-anywhere 안내를 저장소에서 걷어냈다. 남은 설치 경로는 README 3.4 하나다. disko는
+fileSystems(`/`, `/boot/efi`) 선언 용도로만 남기고 `destroy`를 모두 `false`로 내렸다.
+이제 저장소 어디에도 실행 중인 p5를 wipefs할 설정은 없다.
+
+**Tailscale 22번 SSH 접근 진단.** tailnet 주소로 mantle의 22번 SSH가 안 되는 원인은
+호스트 방화벽이 아니라 tailnet 접근 정책이다. `trustedInterfaces = ["tailscale0"]`과
+`openFirewall = true`로 호스트는 이미 전부 허용하고 있고, 내려온 필터가
+`svc:dsh:443`만 허용하기 때문이다(위 "실서버에서 관찰한 상태"). 즉 **NixOS 재빌드로는
+해결되지 않는다.** 콘솔 ACL에 관리자 → mantle `22`를 추가하면 서버 재빌드 없이 즉시
+적용된다. 진단 절차와 grants 예시는 README "Tailscale SSH 접근" 절에 넣었다.
 
 ### 2026-12-04 — 서버 부트스트랩 MVP
 
@@ -193,17 +206,17 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
   tag identity가 필요하다.
 - 첫 부팅 전 시크릿 문제. sops unit(`Before=sysinit.target`)이 호스트 키 생성(multi-user)
   보다 먼저 실행되므로, 시크릿을 미리 커밋해도 첫 부팅에서는 복호화할 수 없다. 첫 부팅은
-  LAN/콘솔 접근이 전제다. 호스트 키를 `nixos-anywhere --extra-files`로 미리 심으면
-  1단계 설치만으로 tailscale up까지 가능하다. 다음 마일스톤 후보.
+  LAN/콘솔 접근이 전제다. 호스트 키를 설치 전에 파티션에 심으면 1단계 설치만으로
+  tailscale up까지 가능하다. 다음 마일스톤 후보.
+- **tailnet 주소로 22번 SSH가 막혀 있다.** 호스트 방화벽이 아니라 tailnet 접근 정책이
+  `svc:dsh:443`만 허용하기 때문이다. 콘솔 ACL 수정이 필요하고 재빌드로는 해결되지 않는다
+  (2026-12-05 항목, README "Tailscale SSH 접근").
 - 재설치하면 Tailscale 노드 identity가 바뀌어 IP가 바뀐다(기존 노드는 offline으로 남음).
   새 hostname은 `mantle`; 기존 `njuyoung35`는 삭제 대상. `dsh.<tailnet>` 서비스
   이름은 유지되지만, SSH는 새 MagicDNS 이름/IP로 해야 한다.
 - Secure Boot가 켜져 있으면 GRUB가 부팅되지 않는다. BIOS에서 끄거나 lanzaboote가 필요하다.
-- Wi-Fi only 환경에서 kexec 설치 네트워크가 불안정하다. USB Ethernet/테더링/USB ISO 중
-  하나를 전제로 한다. NetworkManager 첫 부팅 프로필은 TTY `nmtui` 또는 NM keyfile 복사로
-  해결한다.
-- 현재 Debian root SSH가 막혀 있고 sudo 비밀번호가 필요하다. nixos-anywhere 전에 root
-  키를 심어야 한다(또는 USB ISO로 직접 설치).
+- Wi-Fi only 환경이라 설치·복구 모두 USB Ethernet/테더링/ISO 부팅을 전제로 한다.
+  첫 부팅 Wi-Fi 프로필은 TTY `nmtui` 또는 NM keyfile 복사로 해결한다.
 - Caddy HTTPS는 Tailscale Services 의존. Tailscale 없이 LAN에서 HTTPS로 접근하는
   경로는 아직 없다.
 - 관리자 계정에 콘솔 비밀번호가 없다(SSH 키 전용). 비상 접근 절차(물리 콘솔, 복구 키)는
@@ -228,11 +241,12 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
 
 ## 다음 마일스톤
 
-1. **실제 설치** — Secure Boot off, 백업, root SSH/USB 네트워크 준비 후 `just bootstrap`
-   또는 USB ISO 설치. 첫 부팅 TTY/Wi-Fi/Tailscale/dsh/Caddy 확인.
-2. **시크릿 부트스트랩 자동화** — 호스트 키 사전 주입(`--extra-files`) 또는 1회용 age 키로
-   첫 부팅부터 tailscale up. "무접촉" 목표를 실제로 달성. 재설치 시 새 Tailscale 주소를
-   찾는 절차도 함께.
+설치는 완료됐다(2026-12-04). nixos-anywhere 경로는 제거했고 재설치는 USB ISO 하나다.
+
+1. **Tailscale 접근 정책 정리** — 관리자 → mantle TCP 22 허용을 `svc:dsh:443`과 별도
+   항목으로 명시. 호스트 방화벽은 이미 열려 있으므로 콘솔 정책만 고치면 된다.
+2. **시크릿 부트스트랩 자동화** — 호스트 키 사전 주입 또는 1회용 age 키로 첫 부팅부터
+   tailscale up. "무접촉" 목표를 실제로 달성. 재설치 시 새 Tailscale 주소를 찾는 절차도 함께.
 3. **chezmoi/mise 투영** — `catalog/render.py`로 비-NixOS 머신에 같은 도구 집합 투영,
    dotfiles를 이 저장소로 흡수.
 4. **서비스 확장** — QuickSilver 등 추가 컨테이너, Beszel/Homepage 모니터링, 백업.
@@ -243,3 +257,5 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
 ## 변경 기록
 
 - 2026-12-04 — 저장소 최초 구축. NixOS 서버 부트스트랩 MVP, 문서 체계 수립.
+- 2026-12-05 — dsh 공유 workspace 경로와 호스트 rebuild/secrets 레시피. nixos-anywhere
+  경로 제거 및 disko destroy 비활성화. 문서의 설치 상태 드리프트 정정.
