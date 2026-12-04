@@ -60,6 +60,35 @@ fileSystems(`/`, `/boot/efi`) 선언 용도로만 남기고 `destroy`를 모두 
 해결되지 않는다.** 콘솔 ACL에 관리자 → mantle `22`를 추가하면 서버 재빌드 없이 즉시
 적용된다. 진단 절차와 grants 예시는 README "Tailscale SSH 접근" 절에 넣었다.
 
+**실행 컨텍스트 라우팅.** dsh는 컨테이너라 호스트를 직접 볼 수 없다. 호스트의
+`dsh-host-context.service`가 공유 workspace 루트에 `.host-context` 마커(hostname,
+machine-id 12자 해시, tailnet, 경로)를 남기고, `scripts/host-context.sh`가
+컨테이너/호스트/워크스테이션을 판정해 `guide=`로 문서를 돌려준다. `AGENTS.md`가 진입점이고
+실제 절차는 `docs/contexts/{container,host,workstation}.md`에 있다. 컨텍스트 조건을
+문서마다 복제하지 않고 한 곳에서 판정하는 것이 목적이다.
+
+**노트북을 서버로 쓰기.** `vars.console` + `power.nix`로 부팅 후 백라이트를 20%로 낮추고,
+`consoleblank=300`으로 5분 무입력 시 VT를 비운다(아무 키로 복귀). systemd-logind의
+`HandleLidSwitch=ignore`/`IdleAction=ignore`로 뚜껑을 닫아도 계속 돈다. 백라이트는
+`systemd-backlight@` 저장값 복원 뒤에 덮어쓰고, 백라이트가 없는 하드웨어에서는 실패하지 않고
+넘어간다.
+
+**VS Code Remote-SSH는 nix-ld 한 줄.** 서버 바이너리가 동적 링커를
+`/lib64/ld-linux-x86-64.so.2`로 하드코딩해 기대하므로 NixOS에서 그대로는 실행되지 않는다.
+`programs.nix-ld.enable = true`가 shim을 제공하고, `tar`/`gzip`/`bash`/`xz`는 corePackages에
+이미 있어 추가 패키지가 없다.
+
+**컨테이너→호스트 SSH는 아직 막혀 있다.** MagicDNS(`mantle` → 100.91.2.122)는 되지만
+컨테이너에서 22번 TCP가 timeout이다. 열려면 키를 컨테이너에 넣어야 하고 그 키는
+NOPASSWD sudo 때문에 호스트 root와 동등하다. (A) 전용 키 + sudo, (B) `authorized_keys`
+forced command 화이트리스트, (C) 현행 수동 재빌드 중 선택이 필요하다. 권장은 B. 결정
+전에는 자동화를 만들지 않는다.
+
+**보안 모델 명시.** 컨테이너는 호스트를 직접 조작할 수 없지만, 저장소에 쓸 수 있는 주체는
+다음 재빌드에서 root를 얻는다. 격리는 즉시성과 실수 반경을 줄이는 것이지 권한을 없애는
+것이 아니다. `AGENTS.md`에 이 점과 "재빌드 게이트를 우회하는 장치를 스스로 만들지 않는다"를
+적었다.
+
 ### 2026-12-04 — 서버 부트스트랩 MVP
 
 **배경.** NixOS 선언과 dotfiles가 흩어져 있었다. 홈서버를 새로 세우면서, 앞으로의
@@ -258,4 +287,5 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
 
 - 2026-12-04 — 저장소 최초 구축. NixOS 서버 부트스트랩 MVP, 문서 체계 수립.
 - 2026-12-05 — dsh 공유 workspace 경로와 호스트 rebuild/secrets 레시피. nixos-anywhere
-  경로 제거 및 disko destroy 비활성화. 문서의 설치 상태 드리프트 정정.
+  경로 제거 및 disko destroy 비활성화. 문서의 설치 상태 드리프트 정정. 실행 컨텍스트
+  라우팅(AGENTS.md + host-context), 콘솔 백라이트/블랭킹, 뚜껑 닫기 무시, nix-ld.

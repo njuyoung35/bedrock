@@ -9,6 +9,8 @@ Windows·데이터와 디스크를 공유한다. 그래서 **파티션 보존 �
 제약이다. 데스크톱·추가 서비스·chezmoi 투영은 다음 단계다.
 
 - 프로젝트의 큰 흐름과 결정 기록: [`PROJECT.md`](./PROJECT.md)
+- 에이전트/사람의 작업 진입점: [`AGENTS.md`](./AGENTS.md). 실행 컨텍스트
+  (dsh 컨테이너 / NixOS 호스트 / 워크스테이션)를 먼저 판별하고 해당 가이드로 라우팅한다.
 - 버전 관리 방침: semver/keepachangelog/conventional commits를 강제하지 않는다.
   릴리스 태그 대신 `PROJECT.md` 한 문서에서 연대기를 관리한다.
 
@@ -292,6 +294,7 @@ git grep -nE 'tskey-auth-[A-Za-z0-9]{8,}|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY|age1
 | 명령 | 설명 |
 | --- | --- |
 | `just check` | `nix flake check` |
+| `just context` | 실행 컨텍스트와 읽어야 할 가이드 출력 |
 | `just preflight` | vars placeholder/PARTUUID 검사 |
 | `sudo just workspace-migrate` | 기존 체크아웃을 공유 workspace로 이동, 이전 위치는 심볼릭 링크로 유지 |
 | `sudo just rebuild` | 현재 체크아웃의 flake로 mantle 호스트 재빌드 |
@@ -347,6 +350,59 @@ sudo just secrets-verify
 호스트 전용 수정 명령은 mantle 여부·root 권한·읽기 전용 파일시스템을 검사한다.
 HTTP 검증은 4xx/5xx를 실패로 처리하므로, 컨테이너만 살아 있고 dsh 백엔드가 내려간
 502 상태를 성공으로 표시하지 않는다.
+
+### 실행 컨텍스트 식별
+
+dsh는 호스트 정보를 직접 볼 수 없다. 호스트의 `dsh-host-context.service`가 공유
+workspace 루트에 마커를 남기고(`/var/lib/dsh/workspace/.host-context`, 컨테이너에서는
+`/workspace/.host-context`), `scripts/host-context.sh`가 그 파일과 런타임을 함께 보고
+컨텍스트를 판정한다.
+
+```bash
+bash scripts/host-context.sh     # 컨테이너에는 just가 없으므로 이 형태로 쓴다
+just context                     # 호스트/워크스테이션에서는 이 형태도 가능
+```
+
+| 출력 키 | 의미 |
+| --- | --- |
+| `context` | `dsh-container` / `nixos-host` / `workstation` |
+| `host_name`, `host_fingerprint` | 공유 workspace를 소유한 호스트. machine-id는 12자 해시만 |
+| `host_match` | 마커의 호스트와 현재 호스트가 일치하는지 |
+| `can_rebuild` | 현재 컨텍스트에서 재빌드가 가능한지 |
+| `guide` | 읽어야 할 문서 경로 (`docs/contexts/*.md`) |
+
+마커는 저장소 밖(workspace 루트)에 있으므로 git에 들어가지 않는다. 마커가 없으면
+`unknown`이 되고, 그 경우 호스트 신원에 의존하는 판단을 하지 않는다.
+
+### 콘솔·전원 (노트북을 서버로 쓸 때)
+
+`vars.console`이 SSoT이고 [power.nix](./nixos/modules/power.nix)가 소비한다.
+
+| 항목 | 기본값 | 동작 |
+| --- | --- | --- |
+| `backlightPercent` | 20 | 부팅 후 패널 밝기를 20%로 낮춘다 |
+| `blankSeconds` | 300 | 5분 무입력 시 VT를 비운다. 아무 키로 복귀 |
+| `ignoreLidSwitch` | true | 뚜껑을 닫아도 suspend하지 않는다 |
+
+- 백라이트 조정은 `console-backlight.service`가 `systemd-backlight@`(저장값 복원) 뒤에
+  수행한다. 백라이트가 없는 하드웨어에서는 조용히 넘어간다.
+- VT 블랭킹은 커널 파라미터 `consoleblank=`로 처리하므로 `setterm` 같은 런타임 도구가
+  필요 없다. 0이면 블랭킹하지 않는다.
+- 뚜껑을 닫으면 방열이 나빠진다. 장시간 부하 전에는 온도를 확인한다.
+
+### VS Code Remote-SSH
+
+호스트에는 [remote-dev.nix](./nixos/modules/remote-dev.nix)의 `programs.nix-ld.enable = true`
+한 줄만 추가했다. VS Code 서버가 `/lib64/ld-linux-x86-64.so.2`를 요구하는데 NixOS에는 그
+경로가 없어서, nix-ld shim이 그 자리를 대신한다. `tar`/`gzip`/`bash`는 NixOS 기본
+패키지(corePackages)에 이미 있으므로 추가로 설치하지 않는다.
+
+```bash
+ssh njuyoung35@<tailnet-ip>     # 또는 mantle (MagicDNS)
+# VS Code → Remote-SSH → 위 호스트
+```
+
+서버 바이너리는 호스트 홈의 `~/.vscode-server`에 내려간다.
 
 ### Tailscale SSH 접근 — 22번이 막힐 때
 
