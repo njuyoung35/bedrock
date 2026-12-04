@@ -214,7 +214,21 @@ ssh njuyoung35@<LAN-IP>    # 또는 ssh root@<LAN-IP>
    # 출력된 URL/QR을 폰에서 승인
    ```
 
-   또는 sops 시크릿 반영 후 `sudo systemctl restart sops-install-secrets
+6. `dsh_env`는 mantle에서 호스트 키로 직접 채운다(개발 머신에 개인키를 복사하지 않는다).
+
+   ```bash
+   ssh root@<LAN-IP>
+   git clone https://github.com/njuyoung35/bedrock /root/bedrock
+   cd /root/bedrock
+   nix shell nixpkgs#sops -c env \
+     SOPS_AGE_SSH_PRIVATE_KEY_FILE=/etc/ssh/ssh_host_ed25519_key \
+     EDITOR=nvim sops secrets/mantle.yaml
+   # dsh_env 블록에 KEY=VALUE 추가 → 저장하면 sops가 재암호화
+   git add secrets/mantle.yaml && git commit -m "fill dsh_env" && git push
+   sudo nixos-rebuild switch --flake .#mantle
+   ```
+
+   또는 시크릿 반영 후 `sudo systemctl restart sops-install-secrets
    tailscaled-autoconnect docker-dsh`.
 
 > **호스트 키 타이밍.** sops는 `Before=sysinit.target`, 호스트 키는 multi-user의
@@ -305,7 +319,7 @@ git grep -nE 'tskey-auth-[A-Za-z0-9]{8,}|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY|age1
 | `just preflight` | vars placeholder 검사 (bootstrap이 자동 호출) |
 | `just bootstrap <ip>` | 최초 설치 (p5만 포맷, root@) |
 | `just deploy <user>@<host>` | `nixos-rebuild switch` 원격 배포 |
-| `just secrets-edit` | `sops secrets/mantle.yaml` |
+| `just secrets-edit` | mantle에서 호스트 키로 sops 편집 (`SOPS_AGE_SSH_PRIVATE_KEY_FILE`) |
 
 - **배포 = git push + `just deploy`.** 릴리스 태그/버전 파일은 두지 않는다.
 - `catalog/tools.toml`에 도구를 추가하면 다음 배포에 자동 반영된다.

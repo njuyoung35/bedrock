@@ -106,9 +106,15 @@ NixOS가 Debian 루트 위에 덮여 `/usr/lib/systemd/systemd-sulogin-shell` �
 **2026-12-04 USB 재설치 성공.** NixOS minimal ISO로 부팅해 p5를 `mkfs.ext4 -F`로 강제
 포맷하고 `nixos-install --flake github:...#mantle`로 설치했다. `mantle`이 부팅했고
 Ethernet `192.168.219.125`에서 admin/root SSH가 동작한다. p5는 새 ext4, p3 ESP는
-`/boot/efi`로 유지, p4/sda는 그대로다. `sops-install-secrets`, `tailscaled-autoconnect`,
-`docker-dsh`는 시크릿/auth key/env가 없어 failed 상태이며 이는 예상된 것이다. 콘솔
-비밀번호는 없어서(SSH 키 전용) 콘솔 로그인은 별도 `passwd` 설정이 필요하다.
+`/boot/efi`로 유지, p4/sda는 그대로다.
+
+sops는 호스트 SSH 키에서 유도한 **age 수신자**(`age12ch6...`)로 암호화했다. sops-nix
+서비스가 SSH recipient를 직접 처리하지 못해 SSH 공개키를 수신자로 쓰면 복호화가
+실패한다. `.sops.yaml`/`secrets/mantle.yaml` 반영 후 `sops-install-secrets`가 active가
+됐고 `systemctl --failed`는 비었다. `sing-box`, `caddy`, `docker-dsh`가 active이며
+`docker-dsh`는 이미지 pull 중이다. `dsh_env`는 주석만 두었고 사용자가 mantle에서
+호스트 키로 편집해 채운다. 콘솔 비밀번호는 없어서(SSH 키 전용) 콘솔 로그인은 별도
+`passwd` 설정이 필요하다.
 
 **사전 리뷰(같은 날).** 설치 전 독립 리뷰에서 다음을 지적했고 반영했다.
 
