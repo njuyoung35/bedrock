@@ -1,12 +1,15 @@
 { vars, ... }:
 {
   # 기존 파티션 테이블을 건드리지 않는다. 두 개의 "disk"는 실제로는 파티션이다.
+  # disko의 destroy 경로는 이 저장소에서 쓰지 않는다(설치/재설치는 USB ISO 수동, README 3.4).
+  # 남은 역할은 fileSystems(/ , /boot/efi) 선언뿐이지만, 실수로 disko를 실행해도
+  # 실행 중인 루트 파티션이 wipefs되지 않도록 destroy는 모두 false로 둔다.
   disko.devices = {
-    # p5: Debian 루트. destroy=true로 wipefs 후 ext4를 새로 만든다.
+    # p5: NixOS 루트. 포맷은 설치 시 mkfs로 명시 수행한다.
     disk.root = {
       type = "disk";
       device = vars.disk.rootPartition;
-      destroy = true;
+      destroy = false;
       content = {
         type = "filesystem";
         format = "ext4";

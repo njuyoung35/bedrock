@@ -34,7 +34,7 @@ in
     useSystemdActivation = true;
 
     # 호스트 SSH Ed25519 키에서 age 수신자/복호화 키를 유도한다.
-    # 수동 age 키 복사 없이 nixos-anywhere 산출물과 시크릿을 연결하는 기본 경로.
+    # 수동 age 키 복사 없이 호스트 키와 시크릿을 연결하는 기본 경로.
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
 
     secrets = {

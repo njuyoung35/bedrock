@@ -93,7 +93,7 @@ in
     openssh.authorizedKeys.keys = vars.admin.sshKeys;
   };
 
-  # nixos-anywhere / 원격 재배포가 root 키로 이어질 수 있게 같은 키를 둔다.
+  # 원격 재배포(`just deploy`)와 복구 경로를 root 키로 연결하기 위해 같은 키를 둔다.
   users.users.root.openssh.authorizedKeys.keys = vars.admin.sshKeys;
 
   # 배포 자동화(`just deploy`)를 위해 wheel은 비밀번호 없이 sudo.
