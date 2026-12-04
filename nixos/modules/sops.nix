@@ -6,8 +6,8 @@ let
   # 실제 시크릿(암호화)은 커밋 대상이다. 아직 없을 때는 예시 파일로 평가만 통과시키고,
   # 파일이 생기면 해시 검증과 sops 메타데이터 assertion을 켠다.
   # (예시 파일은 절대 복호화 대상이 아니다.)
-  encryptedSecrets = ../../secrets/home-server.yaml;
-  exampleSecrets = ../../secrets/home-server.example.yaml;
+  encryptedSecrets = ../../secrets/mantle.yaml;
+  exampleSecrets = ../../secrets/mantle.example.yaml;
   hasEncryptedSecrets = builtins.pathExists encryptedSecrets;
 in
 {
@@ -15,8 +15,8 @@ in
     {
       assertion = !hasEncryptedSecrets || lib.hasInfix "sops:" (builtins.readFile encryptedSecrets);
       message = ''
-        secrets/home-server.yaml 이 존재하지만 sops 메타데이터가 없습니다.
-        `sops --encrypt --in-place secrets/home-server.yaml` 로 암호화한 뒤 커밋하세요.
+        secrets/mantle.yaml 이 존재하지만 sops 메타데이터가 없습니다.
+        `sops --encrypt --in-place secrets/mantle.yaml` 로 암호화한 뒤 커밋하세요.
       '';
     }
   ];

@@ -49,10 +49,10 @@ Windows·데이터와 디스크를 공유한다. 그래서 **파티션 보존 �
 | 무엇 | 파일 | 파생되는 것 |
 | --- | --- | --- |
 | 도구 목록 | [`catalog/tools.toml`](./catalog/tools.toml) | `environment.systemPackages` |
-| 호스트·서비스 메타데이터 | [`nixos/hosts/home-server/vars.nix`](./nixos/hosts/home-server/vars.nix) | disko 파티션, SSH 키, Tailscale 도메인, Caddy vhost, dsh 포트 |
-| 시크릿 | `secrets/home-server.yaml` (sops 암호문, 커밋) | `/run/secrets/{tailscale_authkey,dsh_env,singbox_config}` |
+| 호스트·서비스 메타데이터 | [`nixos/hosts/mantle/vars.nix`](./nixos/hosts/mantle/vars.nix) | disko 파티션, SSH 키, Tailscale 도메인, Caddy vhost, dsh 포트 |
+| 시크릿 | `secrets/mantle.yaml` (sops 암호문, 커밋) | `/run/secrets/{tailscale_authkey,dsh_env,singbox_config}` |
 
-> flake는 **git이 추적하는 파일만** 본다. 새 파일(특히 `secrets/home-server.yaml`)은
+> flake는 **git이 추적하는 파일만** 본다. 새 파일(특히 `secrets/mantle.yaml`)은
 > `git add` 후에 `nix flake check`와 배포에 반영된다.
 
 ---
@@ -117,7 +117,7 @@ Wi-Fi만으로 kexec 설치를 강행하지 않는다.
 
 | 항목 | 현재 값 | 확인 |
 | --- | --- | --- |
-| `hostName` | `home-server` | 새 Tailscale 노드 이름. 기존 `njuyoung35`와 다름 |
+| `hostName` | `mantle` | 새 Tailscale 노드 이름. 기존 `njuyoung35`와 다름 |
 | `admin.name` | `njuyoung35` | 현재 서버 계정과 동일 |
 | `admin.sshKeys` | ed25519 공개키 | 현재 서버 authorized_keys의 키 |
 | `disk.rootPartition` | p5 PARTUUID | **포맷 대상** |
@@ -151,7 +151,7 @@ p6은 건드리지 않음 → flake 설치 → GRUB를 p3 ESP에 설치 → 재�
 실행 전에 `nix eval`로 disko 대상을 확인할 수 있다.
 
 ```bash
-nix eval --json .#nixosConfigurations.home-server.config.disko.devices.disk \
+nix eval --json .#nixosConfigurations.mantle.config.disko.devices.disk \
   --apply 'd: builtins.mapAttrs (n: v: { inherit (v) device destroy; }) d'
 ```
 
@@ -170,7 +170,7 @@ sudo mkdir -p /mnt/boot/efi
 sudo mount /dev/disk/by-partuuid/6bf1e0d9-08a0-4b28-ae10-1e69f90c63f8 /mnt/boot/efi
 
 # 3) 저장소를 준비하고 설치 (Secure Boot off 상태)
-sudo nixos-install --flake .#home-server --no-root-passwd --root /mnt
+sudo nixos-install --flake .#mantle --no-root-passwd --root /mnt
 ```
 
 설치 후 재부팅하면 GRUB가 p3 ESP에 추가되어 있고, 커널/initrd는 p5의 `/boot`에 있다.
@@ -196,10 +196,10 @@ sudo nixos-install --flake .#home-server --no-root-passwd --root /mnt
 3. 시크릿 생성/암호화/커밋 (개발 머신에서).
 
    ```bash
-   cp secrets/home-server.example.yaml secrets/home-server.yaml
-   $EDITOR secrets/home-server.yaml
-   sops --encrypt --in-place secrets/home-server.yaml
-   git add secrets/home-server.yaml
+   cp secrets/mantle.example.yaml secrets/mantle.yaml
+   $EDITOR secrets/mantle.yaml
+   sops --encrypt --in-place secrets/mantle.yaml
+   git add secrets/mantle.yaml
    ```
 
 4. 재배포.
@@ -249,7 +249,7 @@ ssh -N -L 3080:127.0.0.1:3080 njuyoung35@<LAN-IP>
 # 브라우저에서 http://localhost:3080
 ```
 
-기존 Tailscale 노드 `njuyoung35`는 offline으로 남는다. 새 노드는 `home-server`이므로
+기존 Tailscale 노드 `njuyoung35`는 offline으로 남는다. 새 노드는 `mantle`이므로
 관리 콘솔에서 기존 노드를 삭제하고 새 주소를 확인한다.
 
 ---
@@ -261,27 +261,27 @@ ssh -N -L 3080:127.0.0.1:3080 njuyoung35@<LAN-IP>
 nix flake check
 
 # 2) 디스크 대상: root만 destroy=true, ESP는 false
-nix eval --json .#nixosConfigurations.home-server.config.disko.devices.disk \
+nix eval --json .#nixosConfigurations.mantle.config.disko.devices.disk \
   --apply 'd: builtins.mapAttrs (n: v: { inherit (v) device destroy; }) d'
 
 # 3) 파일시스템: / 와 /boot/efi
-nix eval --json .#nixosConfigurations.home-server.config.fileSystems \
+nix eval --json .#nixosConfigurations.mantle.config.fileSystems \
   --apply 'fs: builtins.mapAttrs (n: v: { inherit (v) device fsType; }) fs'
 
 # 4) 부트로더
-nix eval --json .#nixosConfigurations.home-server.config.boot.loader \
+nix eval --json .#nixosConfigurations.mantle.config.boot.loader \
   --apply 'l: { grub = l.grub.enable; efiMount = l.efi.efiSysMountPoint; }'
 
 # 5) 카탈로그 패키지
-nix eval --json .#nixosConfigurations.home-server.config.environment.systemPackages \
+nix eval --json .#nixosConfigurations.mantle.config.environment.systemPackages \
   --apply 'ps: map (p: p.name) ps' | jq -r '.[]' | grep -E '^(git|neovim|ripgrep|fd|fzf|just|tmux|curl|jq)-'
 
 # 6) dsh 컨테이너
-nix eval --json .#nixosConfigurations.home-server.config.virtualisation.oci-containers.containers.dsh \
+nix eval --json .#nixosConfigurations.mantle.config.virtualisation.oci-containers.containers.dsh \
   --apply 'c: { inherit (c) image ports volumes environmentFiles extraOptions; }'
 
 # 7) Caddy: 실제 도메인 + loopback bind
-nix eval --json .#nixosConfigurations.home-server.config.services.caddy.virtualHosts \
+nix eval --json .#nixosConfigurations.mantle.config.services.caddy.virtualHosts \
   --apply 'v: builtins.mapAttrs (n: x: { inherit (x) listenAddresses extraConfig; }) v'
 
 # 8) 평문 시크릿 점검
@@ -306,7 +306,7 @@ git grep -nE 'tskey-auth-[A-Za-z0-9]{8,}|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY|age1
 | `just preflight` | vars placeholder 검사 (bootstrap이 자동 호출) |
 | `just bootstrap <ip>` | 최초 설치 (p5만 포맷, root@) |
 | `just deploy <user>@<host>` | `nixos-rebuild switch` 원격 배포 |
-| `just secrets-edit` | `sops secrets/home-server.yaml` |
+| `just secrets-edit` | `sops secrets/mantle.yaml` |
 
 - **배포 = git push + `just deploy`.** 릴리스 태그/버전 파일은 두지 않는다.
 - `catalog/tools.toml`에 도구를 추가하면 다음 배포에 자동 반영된다.

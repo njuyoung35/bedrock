@@ -3,13 +3,13 @@
 # sops-nix 쪽은 같은 키(/etc/ssh/ssh_host_ed25519_key)로 복호화한다.
 #
 # 첫 부팅 후 호스트 공개키를 아래에 붙이고(주석 해제), 관리자 age 키가 있으면
-# 함께 넣는다. 그다음 `sops --encrypt --in-place secrets/home-server.yaml`.
+# 함께 넣는다. 그다음 `sops --encrypt --in-place secrets/mantle.yaml`.
 #
 #   ssh root@<host> cat /etc/ssh/ssh_host_ed25519_key.pub
 #
 # 주의: 아래 placeholder를 실제 값으로 바꾸기 전에는 sops 편집이 실패한다(의도된 fail-closed).
 creation_rules:
-  - path_regex: secrets/home-server\.yaml$
+  - path_regex: secrets/mantle\.yaml$
     key_groups:
       - age:
           # - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI...REPLACE-HOST-KEY

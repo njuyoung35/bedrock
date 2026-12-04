@@ -34,11 +34,11 @@ SSH/Tailscale로 원격 제어하고, 컨테이너 하나를 안전하게 띄운
 
 **만든 것.**
 
-- `flake.nix` — nixpkgs(nixos-unstable) / disko / sops-nix. `nixosConfigurations.home-server`
+- `flake.nix` — nixpkgs(nixos-unstable) / disko / sops-nix. `nixosConfigurations.mantle`
   하나. 호스트 이름은 `vars.nix`에서 가져오며, justfile의 `host` 변수와 일치시킨다.
 - `catalog/tools.toml` — git, neovim, ripgrep, fd, fzf, just, tmux, curl, jq.
   `base.nix`가 `builtins.fromTOML`로 직접 읽어 `environment.systemPackages`를 만든다.
-- `nixos/hosts/home-server/` — `vars.nix`(SSoT, PARTUUID·공개키·tailnet),
+- `nixos/hosts/mantle/` — `vars.nix`(SSoT, PARTUUID·공개키·tailnet),
   `disko.nix`(공유 디스크 보존: p5만 포맷, p3 ESP는 destroy=false로 마운트만),
   `hardware.nix`(i5-8265U/wi-fi 펌웨어), `default.nix`(swap p6 재사용, stateVersion 26.11).
 - `nixos/modules/base.nix` — GRUB(ESP는 /boot/efi, 커널은 ext4 /boot), NetworkManager,
@@ -51,7 +51,7 @@ SSH/Tailscale로 원격 제어하고, 컨테이너 하나를 안전하게 띄운
   `dsh_env`, `singbox_config` 슬롯.
 - `nixos/modules/containers/dsh.nix` — Docker backend, 고정 태그
   `devtools-0.2.2-rc.5`, `127.0.0.1:3080:3080`, 전용 볼륨 2개, `environmentFiles`.
-- `justfile`, `.sops.yaml`, `secrets/home-server.example.yaml`, README, 이 문서.
+- `justfile`, `.sops.yaml`, `secrets/mantle.example.yaml`, README, 이 문서.
 
 **검증한 것.**
 
@@ -97,7 +97,7 @@ SSH/Tailscale로 원격 제어하고, 컨테이너 하나를 안전하게 띄운
 - `dsh_env`/`tailscale_authkey`를 바꿔도 컨테이너/autoconnect 유닛이 재시작되지 않는다
   → `sops.secrets.*.restartUnits` 추가.
 - `validateSopsFiles`는 파일 해시만 갱신하고 복호화 가능성은 검증하지 않는다
-  → `secrets/home-server.yaml`에 `sops:` 메타데이터가 없으면 eval이 실패하는 assertion 추가.
+  → `secrets/mantle.yaml`에 `sops:` 메타데이터가 없으면 eval이 실패하는 assertion 추가.
 - placeholder 상태로 `just bootstrap`을 실행하면 디스크만 지우고 로그인 불가가 될 수 있다
   → `just preflight`가 placeholder를 감지하면 bootstrap을 거부.
 - sops unit은 호스트 키 생성(`sshd-keygen`, multi-user)보다 먼저(sysinit) 실행된다
@@ -146,7 +146,7 @@ SSH/Tailscale로 원격 제어하고, 컨테이너 하나를 안전하게 띄운
   LAN/콘솔 접근이 전제다. 호스트 키를 `nixos-anywhere --extra-files`로 미리 심으면
   1단계 설치만으로 tailscale up까지 가능하다. 다음 마일스톤 후보.
 - 재설치하면 Tailscale 노드 identity가 바뀌어 IP가 바뀐다(기존 노드는 offline으로 남음).
-  새 hostname은 `home-server`; 기존 `njuyoung35`는 삭제 대상. `dsh.<tailnet>` 서비스
+  새 hostname은 `mantle`; 기존 `njuyoung35`는 삭제 대상. `dsh.<tailnet>` 서비스
   이름은 유지되지만, SSH는 새 MagicDNS 이름/IP로 해야 한다.
 - Secure Boot가 켜져 있으면 GRUB가 부팅되지 않는다. BIOS에서 끄거나 lanzaboote가 필요하다.
 - Wi-Fi only 환경에서 kexec 설치 네트워크가 불안정하다. USB Ethernet/테더링/USB ISO 중

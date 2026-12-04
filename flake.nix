@@ -24,14 +24,14 @@
     }:
     let
       system = "x86_64-linux";
-      vars = import ./nixos/hosts/home-server/vars.nix;
+      vars = import ./nixos/hosts/mantle/vars.nix;
     in
     {
       nixosConfigurations.${vars.hostName} = nixpkgs.lib.nixosSystem {
         inherit system;
         specialArgs = { inherit vars; };
         modules = [
-          ./nixos/hosts/home-server
+          ./nixos/hosts/mantle
           disko.nixosModules.disko
           sops-nix.nixosModules.sops
         ];

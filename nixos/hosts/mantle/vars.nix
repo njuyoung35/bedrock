@@ -1,4 +1,4 @@
-# [SSoT] home-server의 물리/네트워크/서비스 메타데이터.
+# [SSoT] mantle의 물리/네트워크/서비스 메타데이터.
 #
 # 여기 값만 채우면 disko, SSH, Tailscale, Caddy, dsh 컨테이너가 같은 값을
 # 파생해서 따라온다. IP·포트·도메인·디스크 경로를 다른 파일에 다시 적지 않는다.
@@ -14,9 +14,9 @@
 #
 # 커밋해도 되는 것: 호스트 이름, Tailnet 도메인, SSH *공개*키, 포트, PARTUUID.
 # 절대 커밋하면 안 되는 것: SSH 개인키, Tailscale auth key, API 토큰, Wi-Fi PSK.
-# 시크릿은 secrets/home-server.yaml(sops 암호화)에만 둔다.
+# 시크릿은 secrets/mantle.yaml(sops 암호화)에만 둔다.
 let
-  hostName = "home-server";
+  hostName = "mantle";
 
   # `tailscale status --json | jq -r .MagicDNSSuffix`
   tailnetDomain = "crayfish-heptatonic.ts.net";
