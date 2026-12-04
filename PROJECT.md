@@ -10,13 +10,16 @@
 ## 지금의 bedrock
 
 개인 소프트웨어 설정의 substrate. NixOS flake와 (앞으로) chezmoi dotfiles, 도구
-카탈로그를 한 저장소에 모은다. 현재는 **홈서버 1대를 원격 설치하고 Tailscale 위에서
-dsh를 구동하는 MVP**이며, 데스크톱/추가 서비스는 아직 범위 밖이다.
+카탈로그를 한 저장소에 모은다. 현재는 **집에 있는 LG Gram 노트북(i5-8265U / 23GB /
+Wi-Fi only)을 NixOS 홈서버로 전환하고, Tailscale 위에서 dsh를 구동하는 MVP**다.
+원래 명세서의 i5-14500 데스크톱이 아니라 실제 대상에 맞춰 파티션 보존 설치로
+재설계했다. 데스크톱/추가 서비스는 아직 범위 밖이다.
 
 - 저장소: <https://github.com/njuyoung35/bedrock>
 - 최초 구축일: 2026-12-04 (Asia/Seoul)
 - 검증 환경: Linux 컨테이너의 Nix 2.36, nixpkgs `27.05.20261201.c555305` (flake.lock 고정)
-- 실제 하드웨어 설치/부팅 검증: **아직 안 함** (vars.nix placeholder 상태)
+- 실제 대상 확인: Debian 13, i5-8265U, 23GB, WD Blue SN570 1TB 공유 디스크,
+  Secure Boot enabled, Wi-Fi only. 설치/부팅은 **아직 안 함**.
 
 ---
 
@@ -35,10 +38,12 @@ SSH/Tailscale로 원격 제어하고, 컨테이너 하나를 안전하게 띄운
   하나. 호스트 이름은 `vars.nix`에서 가져오며, justfile의 `host` 변수와 일치시킨다.
 - `catalog/tools.toml` — git, neovim, ripgrep, fd, fzf, just, tmux, curl, jq.
   `base.nix`가 `builtins.fromTOML`로 직접 읽어 `environment.systemPackages`를 만든다.
-- `nixos/hosts/home-server/` — `vars.nix`(SSoT), `disko.nix`(GPT + EFI 1G + ext4),
-  `hardware.nix`(i5-14500/NVMe 가정), `default.nix`(모듈 조합, stateVersion 26.11).
-- `nixos/modules/base.nix` — systemd-boot, SSH 키 전용, root는 prohibit-password,
-  관리자/root authorizedKeys를 vars에서 주입, wheel NOPASSWD sudo.
+- `nixos/hosts/home-server/` — `vars.nix`(SSoT, PARTUUID·공개키·tailnet),
+  `disko.nix`(공유 디스크 보존: p5만 포맷, p3 ESP는 destroy=false로 마운트만),
+  `hardware.nix`(i5-8265U/wi-fi 펌웨어), `default.nix`(swap p6 재사용, stateVersion 26.11).
+- `nixos/modules/base.nix` — GRUB(ESP는 /boot/efi, 커널은 ext4 /boot), NetworkManager,
+  SSH 키 전용, root는 prohibit-password, 관리자/root authorizedKeys를 vars에서 주입,
+  wheel NOPASSWD sudo.
 - `nixos/modules/networking.nix` — 방화벽(tailscale0 신뢰, SSH만 공인 허용), Tailscale
   authKeyFile(sops), Caddy 가상호스트를 `vars.services` 서비스 맵에서 `lib.mapAttrs'`로 생성,
   sing-box systemd 서비스(sops 설정 경로, TUN용 capability).
@@ -60,9 +65,30 @@ SSH/Tailscale로 원격 제어하고, 컨테이너 하나를 안전하게 띄운
 | sops 변경 반영 | manifest에 `restartUnits`(docker-dsh/tailscaled-autoconnect/sing-box) 포함 |
 | sops 평문 가드 | 평문 파일을 넣으면 `sops:` assertion으로 `nix flake check` 실패 확인 |
 | placeholder 가드 | `just preflight`가 placeholder 상태에서 실패하는 것 확인 |
-| disko | `device == vars.disk.device` 평가 확인 |
+| disko | p5만 `destroy=true`, p3 ESP는 `destroy=false`; 생성 스크립트가 p5만 wipe 확인 |
+| 파일시스템 | `/` ext4(p5), `/boot/efi` vfat(p3), p6 swap 재사용 |
+| 부트로더 | GRUB + `/boot/efi` ESP, Secure Boot off 전제 |
+| 네트워크 | NetworkManager(Wi-Fi) + Tailscale |
 | 이미지 | `ghcr.io` manifest에 amd64/arm64 존재 확인 |
 | 평문 시크릿 | 저장소 내 실제 토큰/개인키 없음(placeholder만) |
+
+**실제 대상 재정렬(같은 날).** 100.96.140.8의 Debian을 확인한 결과, 원래 명세서와
+전제가 크게 달랐다.
+
+- 실제 하드웨어는 i5-14500 데스크톱이 아니라 **LG Gram 15ZD990(i5-8265U, 23GB, Wi-Fi)**.
+- `nvme0n1`은 Windows/데이터와 공유한다. `sda`(Windows), `nvme p1/p2/p4`, `p3` ESP,
+  `p6` swap을 지우면 안 된다. 기존 disko의 "GPT + 100% 루트"는 전체 디스크를 지우므로
+  **사용 불가**였다.
+- `p3`는 Debian ESP(100M, 68M 여유), Windows Boot Manager는 `sda2`에 있음을 PARTUUID로
+  확인했다. 그래서 p3는 포맷하지 않고 `/boot/efi`로 마운트하고, 100M ESP 공간 때문에
+  커널을 ESP에 넣는 systemd-boot 대신 **GRUB + ext4 /boot**를 선택했다.
+- Secure Boot가 켜져 있다. NixOS GRUB는 서명되지 않아 **BIOS에서 Secure Boot를 꺼야**
+  부팅된다. BitLocker 여부는 Windows에서 확인해야 한다.
+- 현재 Debian은 root SSH가 막혀 있고 sudo에 비밀번호가 필요하다. `nixos-anywhere`를
+  쓰려면 root 키를 한 번 심어야 한다. USB NixOS ISO 직접 설치 경로도 문서화했다.
+- Wi-Fi only라 kexec 후 NixOS 설치 환경의 네트워크가 끊길 수 있다. USB-C Ethernet,
+  USB 테더링, 또는 USB ISO 설치를 전제로 한다. NetworkManager와 TTY `nmtui`로 첫 부팅
+  Wi-Fi 연결이 가능하다.
 
 **사전 리뷰(같은 날).** 설치 전 독립 리뷰에서 다음을 지적했고 반영했다.
 
@@ -102,6 +128,13 @@ SSH/Tailscale로 원격 제어하고, 컨테이너 하나를 안전하게 띄운
    쪼개는 대신, 큰 결정과 다음 방향을 여기에 누적한다.
 6. **입력 고정.** `flake.lock`을 커밋하고, 컨테이너 이미지는 버전 태그로 고정한다.
    `latest`/`admin-*` 금지.
+7. **공유 디스크는 파티션 단위로만 다룬다.** disko의 `disk` 타입을 파티션 경로에 적용하고,
+   p5만 `destroy=true`, p3는 `destroy=false`(기존 vfat이라 `_create`도 skip)로 둔다.
+   파티션 테이블·sda·p4·p6은 disko 설정에 등장하지 않는다. PARTUUID를 써서 포맷 후에도
+   경로가 안정적이고, 디스크 serial을 공개 저장소에 남기지 않는다.
+8. **100M ESP에는 GRUB.** systemd-boot는 커널/initrd를 ESP에 넣어 68M 여유로는 롤백
+   세대가 빠듯하다. GRUB EFI만 ESP에 두고 커널은 ext4 `/boot`에 둔다. 대신 Secure Boot는
+   꺼야 한다(서명 없음). 켜야 하면 lanzaboote/UKI를 별도 설계한다.
 
 **알려진 한계 / 열린 질문.**
 
@@ -113,8 +146,14 @@ SSH/Tailscale로 원격 제어하고, 컨테이너 하나를 안전하게 띄운
   LAN/콘솔 접근이 전제다. 호스트 키를 `nixos-anywhere --extra-files`로 미리 심으면
   1단계 설치만으로 tailscale up까지 가능하다. 다음 마일스톤 후보.
 - 재설치하면 Tailscale 노드 identity가 바뀌어 IP가 바뀐다(기존 노드는 offline으로 남음).
-  `dsh.<tailnet>` 서비스 이름은 유지되지만, SSH는 새 MagicDNS 이름/IP로 해야 한다.
-  기존 노드 정리와 새 주소 확인 절차를 문서화해야 한다.
+  새 hostname은 `home-server`; 기존 `njuyoung35`는 삭제 대상. `dsh.<tailnet>` 서비스
+  이름은 유지되지만, SSH는 새 MagicDNS 이름/IP로 해야 한다.
+- Secure Boot가 켜져 있으면 GRUB가 부팅되지 않는다. BIOS에서 끄거나 lanzaboote가 필요하다.
+- Wi-Fi only 환경에서 kexec 설치 네트워크가 불안정하다. USB Ethernet/테더링/USB ISO 중
+  하나를 전제로 한다. NetworkManager 첫 부팅 프로필은 TTY `nmtui` 또는 NM keyfile 복사로
+  해결한다.
+- 현재 Debian root SSH가 막혀 있고 sudo 비밀번호가 필요하다. nixos-anywhere 전에 root
+  키를 심어야 한다(또는 USB ISO로 직접 설치).
 - Caddy HTTPS는 Tailscale Services 의존. Tailscale 없이 LAN에서 HTTPS로 접근하는
   경로는 아직 없다.
 - 관리자 계정에 콘솔 비밀번호가 없다(SSH 키 전용). 비상 접근 절차(물리 콘솔, 복구 키)는
@@ -139,7 +178,8 @@ SSH/Tailscale로 원격 제어하고, 컨테이너 하나를 안전하게 띄운
 
 ## 다음 마일스톤
 
-1. **실제 설치** — `vars.nix` 실제 값 채우기, `just bootstrap`, 첫 부팅/SSH/Tailscale 확인.
+1. **실제 설치** — Secure Boot off, 백업, root SSH/USB 네트워크 준비 후 `just bootstrap`
+   또는 USB ISO 설치. 첫 부팅 TTY/Wi-Fi/Tailscale/dsh/Caddy 확인.
 2. **시크릿 부트스트랩 자동화** — 호스트 키 사전 주입(`--extra-files`) 또는 1회용 age 키로
    첫 부팅부터 tailscale up. "무접촉" 목표를 실제로 달성. 재설치 시 새 Tailscale 주소를
    찾는 절차도 함께.

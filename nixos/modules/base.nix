@@ -41,14 +41,29 @@ in
   i18n.defaultLocale = vars.locale;
   console.keyMap = "us";
 
-  # ── 부트로더 ────────────────────────────────────────────────────────────
-  boot.loader.systemd-boot.enable = true;
-  boot.loader.systemd-boot.configurationLimit = 10;
-  boot.loader.efi.canTouchEfiVariables = true;
+  # ── 부트로더: 100M ESP를 아끼기 위해 GRUB + ext4 /boot ─────────────────
+  # ESP(p3)는 포맷하지 않고 /boot/efi로만 마운트한다. GRUB EFI 바이너리만 ESP에
+  # 쓰고, 커널/initrd는 ext4 루트의 /boot에 둔다. Secure Boot는 반드시 꺼야 한다.
+  boot.loader = {
+    efi.canTouchEfiVariables = true;
+    efi.efiSysMountPoint = "/boot/efi";
+    timeout = 5;
+    grub = {
+      enable = true;
+      device = "nodev";
+      efiSupport = true;
+      efiInstallAsRemovable = false;
+      configurationLimit = 10;
+    };
+  };
 
-  # ── 호스트 신원 ─────────────────────────────────────────────────────────
-  networking.hostName = vars.hostName;
-  networking.useDHCP = lib.mkDefault true;
+  # ── 호스트 신원/네트워크 ────────────────────────────────────────────────
+  # 이 노트북은 Wi-Fi만 쓴다. NetworkManager가 DHCP/DNS를 담당한다.
+  networking = {
+    hostName = vars.hostName;
+    networkmanager.enable = true;
+    useDHCP = false;
+  };
 
   # ── SSH: 키 기반만, root는 비밀번호 금지 ────────────────────────────────
   services.openssh = {

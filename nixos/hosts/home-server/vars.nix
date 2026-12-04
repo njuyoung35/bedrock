@@ -3,16 +3,26 @@
 # 여기 값만 채우면 disko, SSH, Tailscale, Caddy, dsh 컨테이너가 같은 값을
 # 파생해서 따라온다. IP·포트·도메인·디스크 경로를 다른 파일에 다시 적지 않는다.
 #
-# 커밋해도 되는 것: 호스트 이름, Tailnet 도메인, SSH *공개*키, 포트.
-# 절대 커밋하면 안 되는 것: SSH 개인키, Tailscale auth key, API 토큰, sing-box 설정.
+# 이 호스트는 LG Gram 15ZD990(i5-8265U)에 Windows/데이터와 디스크를 공유한다.
+# - sda (238.5G SATA): Windows. 절대 건드리지 않는다.
+# - nvme0n1: Windows/data와 Debian이 섞여 있다.
+#   p1/p2: 건드리지 않음
+#   p3: 기존 100M ESP. 포맷하지 않고 /boot/efi로 그대로 마운트
+#   p4: NTFS 데이터(D/E). 건드리지 않음
+#   p5: Debian 루트. 이 파티션만 포맷
+#   p6: 기존 swap. 포맷하지 않고 재사용
+#
+# 커밋해도 되는 것: 호스트 이름, Tailnet 도메인, SSH *공개*키, 포트, PARTUUID.
+# 절대 커밋하면 안 되는 것: SSH 개인키, Tailscale auth key, API 토큰, Wi-Fi PSK.
 # 시크릿은 secrets/home-server.yaml(sops 암호화)에만 둔다.
 let
   hostName = "home-server";
 
   # `tailscale status --json | jq -r .MagicDNSSuffix`
-  tailnetDomain = "tailxxxxx.ts.net";
+  tailnetDomain = "crayfish-heptatonic.ts.net";
 
-  adminName = "mjuyoung35";
+  # 서버의 현재 관리자 계정. 새 NixOS에서도 같은 이름을 쓴다.
+  adminName = "njuyoung35";
 in
 {
   inherit hostName tailnetDomain;
@@ -23,17 +33,18 @@ in
   admin = {
     name = adminName;
 
-    # `cat ~/.ssh/id_ed25519.pub` 결과. 이 값을 채우지 않으면 설치 후 SSH가
-    # 잠기므로 bootstrap 전에 반드시 실제 공개키로 교체한다.
+    # 현재 Debian의 ~/.ssh/authorized_keys에 있는 ed25519 공개키.
+    # 새 시스템의 admin/root authorizedKeys로 들어간다.
     sshKeys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... REPLACE-WITH-YOUR-PUBLIC-KEY"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHJt8/P6JETr4evJrbGXxAtMzsBeMWhMajpUjdjHktjq njuyoung35@gmail.com"
     ];
   };
 
   disk = {
-    # `ls -l /dev/disk/by-id/ | grep -E 'nvme|ata'`
-    # by-id 경로를 쓰는 이유: 재부팅/디스크 추가에도 커널 이름(nvme0n1)이 바뀌지 않는다.
-    device = "/dev/disk/by-id/REPLACE-ME";
+    # nvme0n1 공유 디스크. PARTUUID는 p5를 포맷해도 바뀌지 않는다.
+    rootPartition = "/dev/disk/by-partuuid/23bae573-7483-42a6-805d-e24d81398db9"; # nvme0n1p5
+    espPartition = "/dev/disk/by-partuuid/6bf1e0d9-08a0-4b28-ae10-1e69f90c63f8"; # nvme0n1p3
+    swapPartition = "/dev/disk/by-partuuid/e5844681-8d26-4a33-a402-d4d74b46992f"; # nvme0n1p6
   };
 
   # 서비스 포트/서브도메인 맵. 여기에 항목을 추가하면
