@@ -3,7 +3,7 @@
 # TARGET 규칙:
 #   bootstrap  <ip-or-host>     (root@ 를 레시피가 붙인다)
 #   deploy     <user>@<host>    (예: root@mantle, njuyoung35@mantle)
-# 시크릿 레시피는 mantle에서 root(또는 sudo just ...)로 실행한다.
+# 시크릿 레시피는 mantle root에서 실행한다(root가 아니면 `sudo just ...`).
 
 host := "mantle"
 sops := "nix --extra-experimental-features 'nix-command flakes' shell nixpkgs#sops -c sops"
@@ -33,15 +33,15 @@ deploy target:
     nixos-rebuild switch --flake .#{{host}} --target-host {{target}} --use-remote-sudo
 
 # ── 시크릿(mantle.yaml) ──────────────────────────────────────────────────────
-# mantle에서 root(또는 sudo just ...)로 실행한다.
-# sops 편집기는 저장할 때 자동으로 재암호화한다.
+# mantle root에서 실행한다. sops 편집기는 저장할 때 자동으로 재암호화한다.
+# sops CLI는 nix shell로 실행하므로 시스템에 sops가 없어도 된다.
 secrets-edit:
-    sudo env EDITOR=nvim SOPS_AGE_KEY_FILE={{admin_age_key}} {{sops}} secrets/mantle.yaml
+    env EDITOR=nvim SOPS_AGE_KEY_FILE={{admin_age_key}} {{sops}} secrets/mantle.yaml
 
 # 암호문 여부 → 실제 복호화 → flake 평가 → 공백 검사
 secrets-check:
     @grep -q '^sops:' secrets/mantle.yaml
-    sudo env SOPS_AGE_KEY_FILE={{admin_age_key}} {{sops}} --decrypt secrets/mantle.yaml >/dev/null
+    env SOPS_AGE_KEY_FILE={{admin_age_key}} {{sops}} --decrypt secrets/mantle.yaml >/dev/null
     nix flake check
     git diff --check
 
@@ -50,16 +50,16 @@ secrets-commit msg="chore: update mantle secrets":
     git -c user.name="njuyoung35" -c user.email="njuyoung35@gmail.com" commit -m "{{msg}}"
 
 secrets-deploy:
-    sudo nixos-rebuild switch --flake .#{{host}}
+    nixos-rebuild switch --flake .#{{host}}
 
 secrets-verify:
-    sudo systemctl is-active sops-install-secrets
-    sudo systemctl --failed --no-legend
-    sudo test -s /run/secrets/dsh_env && echo "dsh_env OK"
-    sudo test -s /run/secrets/tailscale_authkey && echo "tailscale_authkey OK"
-    sudo test -s /run/secrets/singbox_config && echo "singbox_config OK"
-    sudo systemctl is-active docker-dsh
-    sudo docker ps
+    systemctl is-active sops-install-secrets
+    systemctl --failed --no-legend
+    test -s /run/secrets/dsh_env && echo "dsh_env OK"
+    test -s /run/secrets/tailscale_authkey && echo "tailscale_authkey OK"
+    test -s /run/secrets/singbox_config && echo "singbox_config OK"
+    systemctl is-active docker-dsh
+    docker ps
     curl -s -o /dev/null -w 'dsh:%{http_code}\n' http://127.0.0.1:3080/
 
 # 수정 후 한 번에: check → commit → deploy → verify

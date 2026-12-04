@@ -317,7 +317,7 @@ git grep -nE 'tskey-auth-[A-Za-z0-9]{8,}|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY|age1
 | `just preflight` | vars placeholder 검사 (bootstrap이 자동 호출) |
 | `just bootstrap <ip>` | 최초 설치 (p5만 포맷, root@) |
 | `just deploy <user>@<host>` | `nixos-rebuild switch` 원격 배포 |
-| `just secrets-edit` | mantle root/sudo. sops 편집 (저장 시 자동 재암호화) |
+| `just secrets-edit` | mantle root. sops 편집 (저장 시 자동 재암호화) |
 | `just secrets-check` | 암호문 여부 + 실제 복호화 + `nix flake check` + 공백 검사 |
 | `just secrets-commit [msg]` | `secrets/mantle.yaml`만 커밋 |
 | `just secrets-deploy` | 로컬 `nixos-rebuild switch --flake .#mantle` |
@@ -327,7 +327,8 @@ git grep -nE 'tskey-auth-[A-Za-z0-9]{8,}|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY|age1
 - **배포 = git push + `just deploy`.** 릴리스 태그/버전 파일은 두지 않는다.
 - `catalog/tools.toml`에 도구를 추가하면 다음 배포에 자동 반영된다.
 - `vars.services`에 서비스를 추가하면 Caddy 가상호스트가 자동으로 생긴다.
-- 시크릿 갱신은 mantle에서 `sudo just secrets-edit`로 편집한 뒤 `sudo just secrets-apply`.
+- 시크릿 갱신은 mantle root에서 `just secrets-edit` → `just secrets-apply`.
+  - root가 아니면 `sudo just ...` (레시피 내부에는 sudo가 없다).
   - sops는 `/root/.config/sops/age/keys.txt`(관리자 age 키)를 사용하고, `nix shell nixpkgs#sops`로 실행한다.
   - `secrets-apply`는 check → commit → deploy → verify를 순서대로 실행한다.
   - GitHub 반영은 암호문을 개발 머신으로 복사해 push하거나 서버에 git 인증을 설정한다.
