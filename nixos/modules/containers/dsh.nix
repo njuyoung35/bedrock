@@ -1,5 +1,6 @@
 {
   config,
+  pkgs,
   vars,
   ...
 }:
@@ -48,4 +49,34 @@ in
     "d ${stateDir}/data 0700 root root -"
     "d ${vars.workspace.hostPath} 0755 root root -"
   ];
+
+  # ── 호스트 식별자 공개 ───────────────────────────────────────────────────
+  # dsh 컨테이너는 호스트의 hostname/machine-id를 볼 수 없다. 공유 workspace 루트에
+  # 마커를 남겨 scripts/host-context.sh 가 읽게 한다. 저장소 안이 아니라 workspace
+  # 루트에 두므로 git 추적 대상이 아니다.
+  systemd.services.dsh-host-context = {
+    description = "Publish host identity into the shared dsh workspace";
+    wantedBy = [ "multi-user.target" ];
+    before = [ "docker-dsh.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    path = [ pkgs.coreutils ];
+    script = ''
+      set -eu
+      install -d -m 0755 ${vars.workspace.hostPath}
+      # machine-id 원문 대신 12자 해시만 공유한다.
+      fingerprint="$(sha256sum /etc/machine-id | cut -c1-12)"
+      {
+        printf 'host_name=%s\n' '${config.networking.hostName}'
+        printf 'host_kind=%s\n' nixos-server
+        printf 'host_fingerprint=%s\n' "$fingerprint"
+        printf 'tailnet=%s\n' '${vars.tailnetDomain}'
+        printf 'host_workspace=%s\n' '${vars.workspace.hostPath}'
+        printf 'container_workspace=%s\n' '${vars.workspace.containerPath}'
+      } > ${vars.workspace.hostPath}/.host-context
+      chmod 0644 ${vars.workspace.hostPath}/.host-context
+    '';
+  };
 }

@@ -21,6 +21,8 @@ in
     ../../modules/base.nix
     ../../modules/networking.nix
     ../../modules/sops.nix
+    ../../modules/power.nix
+    ../../modules/remote-dev.nix
     ../../modules/containers/dsh.nix
   ];
 

@@ -54,6 +54,17 @@ in
     swapPartition = "/dev/disk/by-partuuid/e5844681-8d26-4a33-a402-d4d74b46992f"; # nvme0n1p6
   };
 
+  # 이 노트북은 화면을 보지 않는 서버로 쓴다. nixos/modules/power.nix가 소비한다.
+  console = {
+    # 부팅 직후 패널 백라이트를 이 비율(%)로 낮춘다. 0이면 건드리지 않는다.
+    backlightPercent = 20;
+    # 입력이 없을 때 커널이 VT를 비우는 시간(초). 아무 키나 누르면 즉시 복귀.
+    # 0이면 블랭킹하지 않는다.
+    blankSeconds = 300;
+    # 뚜껑을 닫아도 정지/최대절전하지 않는다(서버로 계속 동작).
+    ignoreLidSwitch = true;
+  };
+
   # 서비스 포트/서브도메인 맵. 여기에 항목을 추가하면
   #   - Caddy 가 http://<subdomain>.<tailnetDomain> → 127.0.0.1:<port> 가상호스트를 자동 생성
   #   - 해당 서비스의 컨테이너 모듈이 같은 port 를 참조

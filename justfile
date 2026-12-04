@@ -16,6 +16,11 @@ default:
 check:
     nix flake check "{{repo}}"
 
+# 실행 컨텍스트(컨테이너/호스트/워크스테이션)와 읽어야 할 가이드를 출력한다.
+# 컨테이너에는 just가 없으므로 어디서든 `bash scripts/host-context.sh`를 쓸 수 있다.
+context:
+    @bash "{{repo}}/scripts/host-context.sh"
+
 # 호스트 전용 작업. dsh에서는 편집하고, NixOS 적용은 mantle에서 실행한다.
 [private]
 host-ready:
