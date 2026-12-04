@@ -22,7 +22,7 @@ Windows·데이터와 디스크를 공유한다. 그래서 **파티션 보존 �
 | 부팅 | UEFI, **현재 Secure Boot enabled** → 설치 전 BIOS에서 disable 필요 |
 | 부트로더 | GRUB (ESP에 EFI 바이너리, 커널/initrd는 ext4 `/boot`) |
 | 디스크 | WD Blue SN570 1TB `nvme0n1` 공유. Windows(sda)·데이터(p4)는 불가침 |
-| 설치 | `nixos-anywhere` + disko (기존 파티션 테이블 유지, p5만 포맷) |
+| 설치 | **USB NixOS ISO 수동 설치** (p5를 `mkfs.ext4 -F`로 명시 포맷). nixos-anywhere 경로는 아래 이유로 보류 |
 | 네트워크 | NetworkManager(Wi-Fi), Tailscale, Caddy(loopback), Tailscale Serve/Services |
 | 시크릿 | sops-nix, 호스트 SSH Ed25519 키에서 age 키 유도 |
 | 컨테이너 | Docker + `ghcr.io/smanx/deepseek-harness:devtools-0.2.2-rc.5` |
@@ -137,40 +137,32 @@ just check
 `just preflight`는 placeholder가 남아 있으면 `bootstrap`을 거부한다. 현재는 통과해야
 한다. `nix flake check`도 통과해야 한다.
 
-### 3.3 nixos-anywhere (Ethernet/USB 테더링이 있을 때)
+### 3.3 nixos-anywhere — **현재 사용 금지**
+
+2026-12-04 실제 설치에서 disko가 **p5를 wipefs하지 않고** 기존 Debian ext4 위에 NixOS를
+덮었다. 원인은 disko의 `disk-deactivate`가 파티션(p5)을 top-level disk로 보지 않아
+destroy를 건너뛰고, filesystem `_create`도 기존 ext4를 보고 `mkfs`를 생략한 것이다.
+그 결과 부팅 중 Debian의 `/usr/lib/systemd/systemd-sulogin-shell`을 실행하려다 실패했다.
+
+`just bootstrap`은 이 호스트에서 비활성화했다. **USB NixOS ISO로 3.4를 사용한다.**
+(다른 호스트/whole-disk에서는 nixos-anywhere를 쓸 수 있다.)
+
+### 3.4 USB NixOS ISO로 직접 설치 (현재 유일한 경로)
+
+NixOS ISO로 부팅한 뒤(이더넷 또는 `nmtui` Wi-Fi):
 
 ```bash
-# TARGET은 현재 Debian의 LAN IP (예: 192.168.219.134)
-just bootstrap 192.168.219.134
-```
-
-내부 동작: kexec → disko가 **p5만 wipe/format**, p3는 `destroy=false`로 마운트만,
-p6은 건드리지 않음 → flake 설치 → GRUB를 p3 ESP에 설치 → 재부팅.
-
-**디스크 삭제 범위:** `nvme0n1p5`만. `sda`, `nvme0n1p1/2/3/4/6`은 지우지 않는다.
-실행 전에 `nix eval`로 disko 대상을 확인할 수 있다.
-
-```bash
-nix eval --json .#nixosConfigurations.mantle.config.disko.devices.disk \
-  --apply 'd: builtins.mapAttrs (n: v: { inherit (v) device destroy; }) d'
-```
-
-### 3.4 USB NixOS ISO로 직접 설치 (Wi-Fi-only 대안)
-
-kexec 네트워크가 불안하면 이 경로가 더 확실하다. NixOS ISO로 부팅한 뒤:
-
-```bash
-# 1) Wi-Fi 연결 (설치 환경)
+# 1) 네트워크 (nmtui 또는 Ethernet)
 nmtui
 
-# 2) 대상 p5만 포맷, p3 ESP는 그대로 마운트
-sudo mkfs.ext4 /dev/disk/by-partuuid/23bae573-7483-42a6-805d-e24d81398db9
+# 2) p5만 강제 포맷 (기존 ext4가 있어도 -F 필수)
+sudo mkfs.ext4 -F /dev/disk/by-partuuid/23bae573-7483-42a6-805d-e24d81398db9
 sudo mount /dev/disk/by-partuuid/23bae573-7483-42a6-805d-e24d81398db9 /mnt
 sudo mkdir -p /mnt/boot/efi
 sudo mount /dev/disk/by-partuuid/6bf1e0d9-08a0-4b28-ae10-1e69f90c63f8 /mnt/boot/efi
 
-# 3) 저장소를 준비하고 설치 (Secure Boot off 상태)
-sudo nixos-install --flake .#mantle --no-root-passwd --root /mnt
+# 3) 공개 레포에서 바로 설치 (또는 clone 후 .#mantle)
+sudo nixos-install --flake github:njuyoung35/bedrock#mantle --no-root-passwd --root /mnt
 ```
 
 설치 후 재부팅하면 GRUB가 p3 ESP에 추가되어 있고, 커널/initrd는 p5의 `/boot`에 있다.

@@ -20,8 +20,11 @@ preflight:
     @grep -q 'swapPartition = "/dev/disk/by-partuuid/' nixos/hosts/mantle/vars.nix || (echo "swapPartition은 by-partuuid 파티션이어야 합니다."; exit 1)
     @echo "preflight OK"
 
-bootstrap target: preflight
-    nix run github:nix-community/nixos-anywhere -- --flake .#{{host}} root@{{target}}
+# nixos-anywhere 경로는 이 호스트에서 비활성화한다.
+# 공유 디스크의 p5가 partition이라 disko destroy가 wipefs를 건너뛰고 기존 ext4 위에
+# 설치하는 사고가 확인됐다. USB NixOS ISO로 README 3.4의 수동 설치를 사용한다.
+bootstrap target:
+    @echo "이 호스트는 nixos-anywhere 대신 USB NixOS ISO 수동 설치를 사용하세요 (README 3.4)."; exit 1
 
 deploy target:
     nixos-rebuild switch --flake .#{{host}} --target-host {{target}} --use-remote-sudo

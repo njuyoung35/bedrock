@@ -90,6 +90,19 @@ SSH/Tailscale로 원격 제어하고, 컨테이너 하나를 안전하게 띄운
   USB 테더링, 또는 USB ISO 설치를 전제로 한다. NetworkManager와 TTY `nmtui`로 첫 부팅
   Wi-Fi 연결이 가능하다.
 
+**2026-12-04 설치 실패와 교훈.** nixos-anywhere가 kexec/install/reboot까지 완료했지만,
+disko가 p5를 wipefs하지 않았다. `disk-deactivate.jq`가 top-level disk만 순회해 파티션
+p5를 처리하지 않았고, filesystem `_create`도 기존 ext4를 보고 `mkfs`를 건너뛰었다.
+NixOS가 Debian 루트 위에 덮여 `/usr/lib/systemd/systemd-sulogin-shell` 같은 Debian
+동적 바이너리를 실행하려다 실패했고, 부팅/네트워크가 깨졌다.
+
+- p5 외 파티션(sda, p4, p3 ESP, p6 swap)은 디스크 포맷 관점에서 보존됐다. p3에는 GRUB가
+  추가됐다. p5는 Debian 데이터가 일부 덮였지만 백업이 있다.
+- 복구는 USB NixOS ISO에서 p5를 `mkfs.ext4 -F`로 강제 포맷하고 `nixos-install`로
+  재설치한다. `nixos-anywhere`/disko 경로는 이 호스트에서 비활성화했다.
+- 교훈: 공유 디스크에서 파티션을 disko `disk`로 다루면 destroy가 동작하지 않는다.
+  파티션 설치는 **명시적 mkfs + nixos-install**이 안전하다. disko partition 지원은 후속 과제.
+
 **사전 리뷰(같은 날).** 설치 전 독립 리뷰에서 다음을 지적했고 반영했다.
 
 - Caddy가 모든 인터페이스 `:80`에 열려 있으면 tailnet 구성원이 Host 헤더로 서비스 ACL을
