@@ -65,6 +65,18 @@ in
     ignoreLidSwitch = true;
   };
 
+  # dsh 컨테이너 → 호스트 재빌드 요청 통로(강제 명령 SSH).
+  # 컨테이너는 이 키로 "커밋 확인 → just check → nixos-rebuild switch" 한 가지 일만
+  # 시킬 수 있다. 임의 셸은 열리지 않는다.
+  applyGateway = {
+    user = "bedrock-apply";
+    keyDir = "/var/lib/dsh/keys";
+    # 컨테이너에서 호스트로 붙는 주소. docker bridge gateway를 쓰므로 tailnet ACL과
+    # 무관하고, tailnet에 이 서비스를 노출하지 않는다.
+    host = "172.17.0.1";
+    port = 22;
+  };
+
   # 서비스 포트/서브도메인 맵. 여기에 항목을 추가하면
   #   - Caddy 가 http://<subdomain>.<tailnetDomain> → 127.0.0.1:<port> 가상호스트를 자동 생성
   #   - 해당 서비스의 컨테이너 모듈이 같은 port 를 참조

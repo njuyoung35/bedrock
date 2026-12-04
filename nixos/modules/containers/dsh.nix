@@ -25,13 +25,21 @@ in
         # 호스트 루프백에만 바인딩. 외부 노출은 Caddy/Tailscale이 담당한다.
         ports = [ "127.0.0.1:${toString svc.port}:3080" ];
 
-        # 격리 볼륨 두 개만. 호스트 홈/~/.ssh 는 마운트하지 않는다.
+        # 격리 볼륨 두 개 + 재빌드 요청용 키(읽기 전용).
+        # 호스트 홈/~/.ssh 는 마운트하지 않는다.
         volumes = [
           "${stateDir}/data:/root/.dsh"
           "${vars.workspace.hostPath}:${vars.workspace.containerPath}"
+          # 강제 명령 키. 이 키로 할 수 있는 일은 재빌드 트리거 하나뿐이다.
+          "${vars.applyGateway.keyDir}/${vars.applyGateway.user}:/root/.bedrock-apply:ro"
         ];
 
-        environment.BEDROCK_DIR = "${vars.workspace.containerPath}/bedrock";
+        environment = {
+          BEDROCK_DIR = "${vars.workspace.containerPath}/bedrock";
+          BEDROCK_APPLY_HOST = vars.applyGateway.host;
+          BEDROCK_APPLY_PORT = toString vars.applyGateway.port;
+          BEDROCK_APPLY_USER = vars.applyGateway.user;
+        };
 
         environmentFiles = [ config.sops.secrets.dsh_env.path ];
 
@@ -69,12 +77,12 @@ in
       # machine-id 원문 대신 12자 해시만 공유한다.
       fingerprint="$(sha256sum /etc/machine-id | cut -c1-12)"
       {
-        printf 'host_name=%s\n' '${config.networking.hostName}'
-        printf 'host_kind=%s\n' nixos-server
-        printf 'host_fingerprint=%s\n' "$fingerprint"
-        printf 'tailnet=%s\n' '${vars.tailnetDomain}'
-        printf 'host_workspace=%s\n' '${vars.workspace.hostPath}'
-        printf 'container_workspace=%s\n' '${vars.workspace.containerPath}'
+        printf 'host_name=%s\\n' '${config.networking.hostName}'
+        printf 'host_kind=%s\\n' nixos-server
+        printf 'host_fingerprint=%s\\n' "$fingerprint"
+        printf 'tailnet=%s\\n' '${vars.tailnetDomain}'
+        printf 'host_workspace=%s\\n' '${vars.workspace.hostPath}'
+        printf 'container_workspace=%s\\n' '${vars.workspace.containerPath}'
       } > ${vars.workspace.hostPath}/.host-context
       chmod 0644 ${vars.workspace.hostPath}/.host-context
     '';

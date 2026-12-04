@@ -45,7 +45,39 @@ curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3080/
 주의: 뚜껑을 닫으면 방열이 나빠져 온도가 올라간다. 장시간 부하를 걸기 전에
 `sensors`(또는 `cat /sys/class/thermal/thermal_zone*/temp`)로 확인한다.
 
-## 원격 개발 (VS Code Remote-SSH)
+## 컨테이너 재빌드 게이트웨이
+
+dsh 컨테이너가 재빌드를 요청할 수 있는 통로다([apply-gateway.nix](../../nixos/modules/apply-gateway.nix)).
+`bedrock-apply` 계정 하나와 전용 키 한 쌍으로 구성된다.
+
+| 무엇 | 경로 |
+| --- | --- |
+| 개인키/공개키 | `/var/lib/dsh/keys/bedrock-apply/id_ed25519{,.pub}` |
+| authorized_keys | `/var/lib/dsh/keys/bedrock-apply/authorized_keys` (restrict + 고정 command) |
+| known_hosts | `/var/lib/dsh/keys/bedrock-apply/known_hosts` |
+| 실행 스크립트 | `${pkgs.writeShellScriptBin "bedrock-apply-root"}/bin/bedrock-apply-root` |
+
+동작 확인:
+
+```bash
+systemctl status bedrock-apply-keygen
+sudo cat /var/lib/dsh/keys/bedrock-apply/authorized_keys   # restrict,command=... 확인
+sudo ssh -i /var/lib/dsh/keys/bedrock-apply/id_ed25519 \
+  -o UserKnownHostsFile=/var/lib/dsh/keys/bedrock-apply/known_hosts \
+  -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+  bedrock-apply@172.17.0.1 'echo this-is-ignored'
+```
+
+마지막 명령은 인자를 무시하고 재빌드를 수행한다. 인자가 무시되는지 확인하려면
+`bedrock-apply-root`가 출력하는 배너만 보면 된다.
+
+**키 교체**: `sudo rm -rf /var/lib/dsh/keys/bedrock-apply && sudo systemctl restart
+bedrock-apply-keygen docker-dsh` — 컨테이너를 재시작해야 새 키가 마운트된다.
+
+**게이트 비활성화**(의심스러울 때): `sudo systemctl stop bedrock-apply-keygen`은 효과가
+없다(이미 생성된 키가 유효). 확실히 막으려면 `sudo rm /var/lib/dsh/keys/bedrock-apply/authorized_keys`.
+
+
 
 호스트에는 `programs.nix-ld.enable = true`만 추가돼 있다. VS Code 서버가 요구하는
 `/lib64/ld-linux-x86-64.so.2`를 nix-ld shim이 제공한다. `tar`/`gzip`/`bash`는 NixOS

@@ -374,6 +374,34 @@ just context                     # 호스트/워크스테이션에서는 이 형
 마커는 저장소 밖(workspace 루트)에 있으므로 git에 들어가지 않는다. 마커가 없으면
 `unknown`이 되고, 그 경우 호스트 신원에 의존하는 판단을 하지 않는다.
 
+### 컨테이너 → 호스트 재빌드 게이트웨이
+
+dsh 컨테이너는 호스트를 직접 조작할 수 없다. 재빌드만 예외로, **강제 명령 SSH**로
+한 가지 동작을 요청할 수 있다([apply-gateway.nix](./nixos/modules/apply-gateway.nix)).
+
+```bash
+# 컨테이너 안에서
+bash scripts/host-apply.sh
+```
+
+호스트의 `bedrock-apply-root`가 root로 하는 일은 고정돼 있다: **커밋 확인 →
+`just check` → `nixos-rebuild switch`**. 클라이언트가 보낸 인자는 무시된다
+(`restrict,command=`).
+
+| 구성 | 값 |
+| --- | --- |
+| 계정 | `bedrock-apply` (`vars.applyGateway.user`) |
+| 키 | `/var/lib/dsh/keys/bedrock-apply/` — 부팅 시 자동 생성 |
+| 접속 주소 | `172.17.0.1:22` (docker bridge gateway, tailnet에 노출하지 않음) |
+| sudoers | `bedrock-apply-root` 한 파일만 NOPASSWD |
+
+기본 sshd authorized_keys 경로는 그대로 두고 `services.openssh.authorizedKeysFiles`에
+`/var/lib/dsh/keys/%u/authorized_keys`만 `mkAfter`로 추가한다. 디렉터리는 root 0700이다.
+
+**한계**: 임의 셸은 막지만 **임의 NixOS 설정은 막지 못한다.** 컨테이너가 flake를 고쳐
+커밋하면 그 설정이 다음 재빌드에서 root로 적용된다. 저장소 쓰기 권한은 여전히 root와
+등가이고, 커밋 전 diff 검토가 실질 방어선이다.
+
 ### 콘솔·전원 (노트북을 서버로 쓸 때)
 
 `vars.console`이 SSoT이고 [power.nix](./nixos/modules/power.nix)가 소비한다.

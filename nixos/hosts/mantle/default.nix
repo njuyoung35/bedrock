@@ -23,6 +23,7 @@ in
     ../../modules/sops.nix
     ../../modules/power.nix
     ../../modules/remote-dev.nix
+    ../../modules/apply-gateway.nix
     ../../modules/containers/dsh.nix
   ];
 

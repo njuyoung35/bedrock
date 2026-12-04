@@ -78,11 +78,22 @@ machine-id 12자 해시, tailnet, 경로)를 남기고, `scripts/host-context.sh
 `programs.nix-ld.enable = true`가 shim을 제공하고, `tar`/`gzip`/`bash`/`xz`는 corePackages에
 이미 있어 추가 패키지가 없다.
 
-**컨테이너→호스트 SSH는 아직 막혀 있다.** MagicDNS(`mantle` → 100.91.2.122)는 되지만
-컨테이너에서 22번 TCP가 timeout이다. 열려면 키를 컨테이너에 넣어야 하고 그 키는
-NOPASSWD sudo 때문에 호스트 root와 동등하다. (A) 전용 키 + sudo, (B) `authorized_keys`
-forced command 화이트리스트, (C) 현행 수동 재빌드 중 선택이 필요하다. 권장은 B. 결정
-전에는 자동화를 만들지 않는다.
+**컨테이너→호스트 SSH 진단과 결정.** 처음 측정에서는 MagicDNS(`mantle` → 100.91.2.122)는
+되는데 컨테이너에서 22번 TCP가 timeout이었다. ACL 수정 후 재측정하니 tailnet 22번과
+docker bridge(`172.17.0.1:22`) 모두 붙었다. 선택지 (A) 전용 키 + sudo, (B) forced command
+화이트리스트, (C) 수동 유지 중 **B를 선택했다.**
+
+**강제 명령 게이트웨이(B) 구현.** 컨테이너는 `bedrock-apply` 계정으로 `172.17.0.1:22`에
+붙고, authorized_keys에 `restrict,command="sudo -n …/bedrock-apply-root"`로 고정돼 있다.
+root 스크립트는 **커밋 여부 확인 → `just check` → `nixos-rebuild switch`**만 한다. 키는
+부팅 시 생성해 `/var/lib/dsh/keys/bedrock-apply/`에 두고 컨테이너에 읽기 전용으로
+마운트한다. sudoers는 그 스크립트 한 파일만 NOPASSWD다. 기본 sshd authorized_keys 경로는
+건드리지 않고 `authorizedKeysFiles`에 한 경로만 `mkAfter`로 추가했다.
+
+남는 한계는 그대로다. 게이트는 임의 셸을 막지만 임의 NixOS 설정은 막지 못한다. 저장소에
+쓸 수 있는 주체는 여전히 다음 재빌드에서 root를 얻는다. 첫 배포는 게이트가 아직 없으므로
+호스트에서 사람이 한 번 `sudo just rebuild`를 해야 하고, 그때 dsh 컨테이너 정의(볼륨/환경)
+가 바뀌어 컨테이너가 재생성된다.
 
 **보안 모델 명시.** 컨테이너는 호스트를 직접 조작할 수 없지만, 저장소에 쓸 수 있는 주체는
 다음 재빌드에서 root를 얻는다. 격리는 즉시성과 실수 반경을 줄이는 것이지 권한을 없애는
@@ -289,3 +300,4 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
 - 2026-12-05 — dsh 공유 workspace 경로와 호스트 rebuild/secrets 레시피. nixos-anywhere
   경로 제거 및 disko destroy 비활성화. 문서의 설치 상태 드리프트 정정. 실행 컨텍스트
   라우팅(AGENTS.md + host-context), 콘솔 백라이트/블랭킹, 뚜껑 닫기 무시, nix-ld.
+  컨테이너→호스트 재빌드 게이트웨이(강제 명령 SSH, B안).

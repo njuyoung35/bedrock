@@ -44,28 +44,41 @@ sudo just secrets-verify
 시도하지도 않는다. 필요한 값이 있으면 호스트에서 채운다. 평문을 파일로 떨어뜨리는
 우회(복호화 후 임시 저장)는 금지다.
 
-## 호스트로 SSH — 현재 차단, 옵션은 결정 사항
+## 호스트 재빌드 요청 (`scripts/host-apply.sh`)
 
-컨테이너에서 `mantle`의 tailnet 주소로 22번이 **열려 있지 않다**. 실측:
+컨테이너는 호스트를 직접 조작할 수 없다. 대신 **강제 명령 하나**로 재빌드를 요청한다.
 
-```
-getent hosts mantle        → 100.91.2.122 (MagicDNS 동작)
-/dev/tcp/mantle/22          → timeout
-/dev/tcp/172.17.0.1/22      → timeout (docker bridge gateway)
+```bash
+bash scripts/host-apply.sh
 ```
 
-즉 이름 해석은 되지만 TCP는 막힌다. 열려면 **키를 컨테이너에 넣어야 하고**, 그 키는
-호스트 root와 동등하다(wheel NOPASSWD). 그래서 다음 중 하나를 **사람이 고른 뒤에만**
-구현한다.
+호스트에서 root로 일어나는 일은 정확히 이 순서뿐이다(`bedrock-apply-root`):
 
-| 방식 | 얻는 것 | 대가 |
-| --- | --- | --- |
-| A. 전용 키 + `sudo` 가능 사용자 | 자유로운 호스트 셸 | 컨테이너 침해 = 호스트 root. 격리 사실상 해제 |
-| B. `authorized_keys` forced command | 화이트리스트 명령만 (예: `bedrock-apply`) | 재빌드 외 작업은 여전히 사람 몫 |
-| C. 자동 트리거 없음(현행) | 사람이 유일한 게이트 | 매번 수동 재빌드 |
+1. 체크아웃이 **커밋된 상태**인지 확인 — 아니면 즉시 실패
+2. `just check` (`nix flake check`)
+3. `nixos-rebuild switch --flake /var/lib/dsh/workspace/bedrock#mantle`
 
-권장은 **B**다. 재빌드 한 가지만 자동화하면 편의의 대부분을 얻고, 임의 명령 실행은
-막을 수 있다. 어떤 방식을 택하든 `AGENTS.md` 3절의 "게이트" 서술을 함께 고친다.
+**클라이언트는 인자를 전달할 수 없다.** 호스트의 authorized_keys에
+`restrict,command="sudo -n …/bedrock-apply-root"`가 걸려 있어, `ssh`로 무엇을 보내든
+이 명령만 실행된다.
+
+준비물은 호스트가 부팅 때 자동 생성하고, 컨테이너에 읽기 전용으로 마운트된다.
+
+| 경로(컨테이너) | 내용 |
+| --- | --- |
+| `/root/.bedrock-apply/id_ed25519` | 전용 개인키 |
+| `/root/.bedrock-apply/known_hosts` | `[172.17.0.1]:22` 호스트 키 |
+
+`172.17.0.1`은 docker bridge gateway라 tailnet ACL과 무관하고, 이 계정을 tailnet에
+노출하지 않는다.
+
+### 이 게이트가 막는 것 / 못 막는 것
+
+- **막는다**: 임의 셸, 임의 명령 인자, 포트·에이전트 포워딩, 호스트 파일 읽기.
+- **못 막는다: 임의 NixOS 설정.** 컨테이너가 flake를 고쳐 커밋하면 다음 재빌드에서 그
+  설정이 root로 적용된다. 즉 저장소 쓰기 권한은 여전히 root와 등가다. 커밋 전 diff
+  검토가 유일한 실질 방어선이다.
+- 커밋하지 않은 변경이 있으면 게이트가 거부한다(flake는 git 추적 파일만 본다).
 
 ## git
 

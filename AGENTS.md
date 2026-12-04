@@ -32,8 +32,9 @@ bash scripts/host-context.sh
 | --- | --- | --- |
 | 호스트·서비스 SSoT | [nixos/hosts/mantle/vars.nix](nixos/hosts/mantle/vars.nix) | 값을 다른 파일에 복제하지 않는다 |
 | 도구 SSoT | [catalog/tools.toml](catalog/tools.toml) | `base.nix`가 직접 소비 |
-| 모듈 | [nixos/modules/](nixos/modules/) | base / networking / sops / power / remote-dev / containers |
+| 모듈 | [nixos/modules/](nixos/modules/) | base / networking / sops / power / remote-dev / apply-gateway / containers |
 | 제어면 | [justfile](justfile) | 호스트 전용 레시피는 `host-ready` 가드가 있다 |
+| 스크립트 | [scripts/](scripts/) | `host-context.sh`(컨텍스트 판정), `host-apply.sh`(재빌드 게이트) |
 | 컨텍스트 문서 | [docs/contexts/](docs/contexts/) | 이 파일이 라우팅하는 대상 |
 | 연대기 | [PROJECT.md](PROJECT.md) | 결정과 배경. 릴리스 노트 대신 이 문서 |
 | 운영 안내 | [README.md](README.md) | 설치/재설치/운영 |
@@ -51,8 +52,8 @@ bash scripts/host-context.sh
    `nix profile install` 같은 즉석 변경을 하지 않는다. 그래야 다음 재설치가 같은 상태를
    재현한다.
 4. **컨텍스트를 넘지 않는다.** `context=dsh-container`에서 `nixos-rebuild`, `systemctl`,
-   `docker`를 시도하지 않는다. 실행할 수 없고, 실행할 수 있게 만드는 것도 이 컨텍스트의
-   결정이 아니다.
+   `docker`를 직접 실행하지 않는다. 시스템 적용은 `bash scripts/host-apply.sh`(재빌드
+   게이트)로만 요청하고, 그 밖의 호스트 작업은 사람에게 넘긴다.
 5. **한 커밋 = 한 의도.** 메시지 형식은 자유(`fix:` prefix 강제 없음). 구조/전제/결정이
    바뀌면 `PROJECT.md`에 날짜 항목을 추가한다. 오래된 항목은 지우지 않는다.
 
@@ -64,12 +65,14 @@ bash scripts/host-context.sh
   소켓을 마운트하지 않는다([dsh.nix](nixos/modules/containers/dsh.nix)). 그래서 컨테이너는
   호스트를 직접 조작할 수 없다.
 - **그러나 저장소에 쓸 수 있는 주체는 다음 재빌드에서 root를 얻는다.** 컨테이너는 이
-  체크아웃을 마음대로 고칠 수 있으므로, 악의적이거나 실수한 변경은 `sudo just rebuild`
-  한 번으로 시스템 전체 권한이 된다. 격리는 "즉시성"과 "실수 반경"을 줄이는 것이지,
-  권한을 없애는 것이 아니다.
-- 따라서 **사람의 재빌드 실행이 유일한 게이트**다. 에이전트는 이 게이트를 우회하는
-  장치(자동 재빌드 트리거, 편의용 키 주입)를 스스로 만들지 않는다. 필요하면 제안하고
-  사람의 결정을 받는다.
+  체크아웃을 마음대로 고칠 수 있으므로, 악의적이거나 실수한 변경은 재빌드 한 번으로
+  시스템 전체 권한이 된다. 격리는 "즉시성"과 "실수 반경"을 줄이는 것이지, 권한을 없애는
+  것이 아니다.
+- **재빌드 게이트가 하나 있다.** 컨테이너는 `bash scripts/host-apply.sh`로 "커밋 확인 →
+  just check → nixos-rebuild switch"만 요청할 수 있다(강제 명령 SSH,
+  [apply-gateway.nix](nixos/modules/apply-gateway.nix)). 임의 셸은 열리지 않지만 **임의
+  NixOS 설정은 막지 못한다.** 게이트를 넓히는 변경(sudoers 명령 추가, 커밋 확인 제거,
+  키 권한 확대)은 먼저 제안하고 승인을 받는다.
 - `wheel`은 NOPASSWD sudo이고 root도 같은 SSH 키를 쓴다. SSH 키 관리가 곧 서버 권한이다.
 
 ---
