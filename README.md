@@ -220,9 +220,7 @@ ssh njuyoung35@<LAN-IP>    # 또는 ssh root@<LAN-IP>
    ssh root@<LAN-IP>
    git clone https://github.com/njuyoung35/bedrock /root/bedrock
    cd /root/bedrock
-   nix shell nixpkgs#sops -c env \
-     SOPS_AGE_SSH_PRIVATE_KEY_FILE=/etc/ssh/ssh_host_ed25519_key \
-     EDITOR=nvim sops secrets/mantle.yaml
+   nix shell nixpkgs#sops -c env EDITOR=nvim sops secrets/mantle.yaml
    # dsh_env 블록에 KEY=VALUE 추가 → 저장하면 sops가 재암호화
    git add secrets/mantle.yaml && git commit -m "fill dsh_env" && git push
    sudo nixos-rebuild switch --flake .#mantle
@@ -336,6 +334,8 @@ git grep -nE 'tskey-auth-[A-Za-z0-9]{8,}|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY|age1
 - root SSH 키는 복구 경로다. 평상시 배포/운영은 admin 계정 + sudo를 쓴다.
 - **관리자/root는 콘솔 비밀번호가 없다(SSH 키 전용).** 콘솔 로그인이 필요하면
   `ssh -t root@<host> passwd njuyoung35`로 별도 설정한다.
+- mantle의 관리자 age 키 `/root/.config/sops/age/keys.txt`는 백업한다. 잃으면
+  sops CLI 편집이 불가능해진다(서비스 복호화는 호스트 키로 계속 가능).
 - dsh 컨테이너는 호스트 홈/`~/.ssh`를 마운트하지 않고, 전용 디렉터리 두 개만 쓴다.
 - 컨테이너 포트는 loopback에만 바인딩하고, 공인 인터페이스는 SSH 외 차단한다.
 - 이미지 태그는 버전 고정. `latest`/`admin-*`를 쓰지 않는다.

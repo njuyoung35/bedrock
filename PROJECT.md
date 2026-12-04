@@ -108,10 +108,12 @@ NixOS가 Debian 루트 위에 덮여 `/usr/lib/systemd/systemd-sulogin-shell` �
 Ethernet `192.168.219.125`에서 admin/root SSH가 동작한다. p5는 새 ext4, p3 ESP는
 `/boot/efi`로 유지, p4/sda는 그대로다.
 
-sops는 호스트 SSH 키에서 유도한 **age 수신자**(`age12ch6...`)로 암호화했다. sops-nix
-서비스가 SSH recipient를 직접 처리하지 못해 SSH 공개키를 수신자로 쓰면 복호화가
-실패한다. `.sops.yaml`/`secrets/mantle.yaml` 반영 후 `sops-install-secrets`가 active가
-됐고 `systemctl --failed`는 비었다. `sing-box`, `caddy`, `docker-dsh`가 active이며
+sops는 호스트 SSH 키에서 유도한 **age 수신자**(`age12ch6...`)와 mantle 관리자 age
+키(`age19zu...`) 두 개로 암호화했다. sops-nix 서비스는 host-derived age로 복호화하고,
+sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다. SSH 공개키를
+직접 recipient로 쓰면 sops-nix 서비스가 복호화하지 못한다. `.sops.yaml`/
+`secrets/mantle.yaml` 반영 후 `sops-install-secrets`가 active가 됐고
+`systemctl --failed`는 비었다. `sing-box`, `caddy`, `docker-dsh`가 active이며
 `docker-dsh`는 이미지 pull 중이다. `dsh_env`는 주석만 두었고 사용자가 mantle에서
 호스트 키로 편집해 채운다. 콘솔 비밀번호는 없어서(SSH 키 전용) 콘솔 로그인은 별도
 `passwd` 설정이 필요하다.

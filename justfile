@@ -29,6 +29,6 @@ bootstrap target:
 deploy target:
     nixos-rebuild switch --flake .#{{host}} --target-host {{target}} --use-remote-sudo
 
-# mantle(호스트 키가 있는 곳)에서 실행한다. sops는 nix shell nixpkgs#sops로.
+# mantle에서 실행한다. sops는 /root/.config/sops/age/keys.txt(관리자 age 키)를 자동 사용한다.
 secrets-edit:
-    SOPS_AGE_SSH_PRIVATE_KEY_FILE=/etc/ssh/ssh_host_ed25519_key sops secrets/mantle.yaml
+    sops secrets/mantle.yaml
