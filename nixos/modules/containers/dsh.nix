@@ -77,12 +77,12 @@ in
       # machine-id 원문 대신 12자 해시만 공유한다.
       fingerprint="$(sha256sum /etc/machine-id | cut -c1-12)"
       {
-        printf 'host_name=%s\\n' '${config.networking.hostName}'
-        printf 'host_kind=%s\\n' nixos-server
-        printf 'host_fingerprint=%s\\n' "$fingerprint"
-        printf 'tailnet=%s\\n' '${vars.tailnetDomain}'
-        printf 'host_workspace=%s\\n' '${vars.workspace.hostPath}'
-        printf 'container_workspace=%s\\n' '${vars.workspace.containerPath}'
+        echo "host_name=${config.networking.hostName}"
+        echo "host_kind=nixos-server"
+        echo "host_fingerprint=$fingerprint"
+        echo "tailnet=${vars.tailnetDomain}"
+        echo "host_workspace=${vars.workspace.hostPath}"
+        echo "container_workspace=${vars.workspace.containerPath}"
       } > ${vars.workspace.hostPath}/.host-context
       chmod 0644 ${vars.workspace.hostPath}/.host-context
     '';

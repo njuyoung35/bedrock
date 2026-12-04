@@ -117,7 +117,13 @@ in
       )
 
       # 컨테이너가 호스트 키를 검증할 수 있게 known_hosts를 만든다.
-      printf '[%s]:%s %s\\n' ${lib.escapeShellArg gw.host} ${toString gw.port} "$(cat /etc/ssh/ssh_host_ed25519_key.pub)" > ${keyDir}/known_hosts
+      # ssh는 기본 포트(22)면 "host", 그 외에는 "[host]:port" 로 찾는다. 포트를 바꿔도
+      # 그대로 동작하도록 두 형태를 모두 적는다.
+      hostpub="$(cat /etc/ssh/ssh_host_ed25519_key.pub)"
+      {
+        echo "${gw.host} $hostpub"
+        echo "[${gw.host}]:${toString gw.port} $hostpub"
+      } > ${keyDir}/known_hosts
       chmod 0644 ${keyDir}/known_hosts
     '';
   };
