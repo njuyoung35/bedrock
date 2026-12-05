@@ -147,13 +147,26 @@ vhost 생성 코드를 삭제하고 `vars.services`를 nixpkgs의 `services.tail
 dsh와 qs 모두 `tcp:443 → http://127.0.0.1:<port>`로 선언된다. 서비스 정의·호스트 승인·ACL은
 콘솔 수동 작업 그대로다.
 
-**네트워크 복구와 sing-box 제거.** Caddy 제거·Tailscale Serve 선언화 직후 접속 문제를
-복구하는 과정에서 sing-box systemd 서비스를 제거했다. sing-box는 TUN 모드에서 라우팅을
-가져갈 수 있어 tailnet·컨테이너 접근을 끊을 수 있는데, 실제 설정은 sops에만 있어 이
-저장소에서는 검증할 수 없다. 제거와 함께 `sops.nix`의 `restartUnits = [ "sing-box.service" ]`
-도 지웠다 — 유닛이 없으면 restartTriggers가 빈 유닛을 만들거나 재시작이 실패한다.
-설정 시크릿(`singbox_config`)은 남겨 두었으므로, 되살리려면 서비스 정의를 복원하고
-restartUnits를 다시 연결하면 된다.
+**결정: sing-box 서비스 제거.** sing-box systemd 서비스를 저장소에서 제거했다(의도적
+결정). 이 서비스는 처음부터 "골격만" 있는 상태였다 — 실제 campus↔home 우회 설정과
+라우팅 정책이 정해지지 않은 채, TUN용 capability(CAP_NET_ADMIN/CAP_NET_RAW)를 가진
+유닛이 부팅마다 올라오고 있었다. TUN 모드는 라우팅을 가져갈 수 있어 tailnet·컨테이너
+접근을 끊을 수 있는데, 실제 설정은 sops에만 있어 이 저장소에서는 검증할 수 없다.
+**검증할 수 없는 네트워크 경로 변경 권한을 상시 켜 두는 대가가, 지금 단계에서 얻는 것보다
+크다**고 판단했다.
+
+제거하면서 `sops.nix`의 `restartUnits = [ "sing-box.service" ]`도 지웠다. 유닛이 없는
+상태에서 이 값을 두면 systemd `restartTriggers`가 빈 유닛을 만들거나 시크릿 갱신 시
+재시작이 실패한다 — 실제로 남아 있던 지뢰였고, `just secrets-apply` 때 터졌을 것이다.
+
+**시크릿 `singbox_config`는 보존했다.** 설계를 폐기한 것이 아니라 지금 켜 두지 않는
+것이다. 되살리는 순서:
+
+1. 서비스 정의를 복원한다(제거 커밋 `129cf65`의 부모 버전에서 그대로 가져온다).
+2. `sops.nix`의 `singbox_config`에 `restartUnits = [ "sing-box.service" ]`를 다시 건다.
+3. 실제 우회 설정을 `just secrets-edit`로 sops에 채운다(예시 설정은 문법 검증용 mixed
+   프록시일 뿐이다).
+4. `sudo just rebuild`.
 
 `networking.firewall.checkReversePath = "loose"`도 명시했다. nixpkgs 기본값과 같아 동작
 변화는 없고, 진단 중 의도를 남긴 기록이다.
@@ -320,8 +333,8 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
   아직 없다.
 - 관리자 계정에 콘솔 비밀번호가 없다(SSH 키 전용). 비상 접근 절차(물리 콘솔, 복구 키)는
   아직 문서화하지 않았다.
-- sing-box는 systemd 서비스를 제거했다(2026-12-05). sops 설정은 남아 있고, 실제
-  campus↔home 우회 설정과 라우팅 정책은 여전히 미정이다.
+- sing-box는 의도적으로 제거했다(2026-12-05). sops 설정은 남아 있고, 실제
+  campus↔home 우회 설정과 라우팅 정책은 여전히 미정이다. 되살리는 절차는 위 항목 참고.
 - 백업/모니터링 없음.
 
 ---
