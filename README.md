@@ -518,7 +518,8 @@ mantle에 `tag:server`가 없으면 `"dst"`를 `["mantle"]` 또는 `["*"]`로 �
   sops CLI 편집이 불가능해진다(서비스 복호화는 호스트 키로 계속 가능).
 - dsh 컨테이너는 호스트 홈/`~/.ssh`를 마운트하지 않고, 전용 디렉터리 두 개만 쓴다.
 - 컨테이너 포트는 loopback에만 바인딩하고, 공인 인터페이스는 SSH 외 차단한다.
-- 이미지 태그는 버전 고정. `latest`/`admin-*`를 쓰지 않는다.
+- 이미지 태그는 `devtools-latest`(devtools 변형 추적). `latest`/`admin-*`는 금지 —
+  `latest`는 devtools 레이어가 빠진 별도 변형이다(PROJECT.md 2026-12-05).
 - dsh 내장 Basic Auth는 쓰지 않는다. 접근 제어는 Tailscale ACL이 담당하고 Caddy는
   loopback에서 라우팅만 한다.
 - **Secure Boot는 꺼져 있어야 한다.** 켜야 하면 lanzaboote/서명 키 설계가 별도로 필요하다.

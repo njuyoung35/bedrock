@@ -273,7 +273,9 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
 5. **버전 관리는 이 문서 하나.** 도구/서비스가 늘 때마다 CHANGELOG 항목을 기계적으로
    쪼개는 대신, 큰 결정과 다음 방향을 여기에 누적한다.
 6. **입력 고정.** `flake.lock`을 커밋하고, 컨테이너 이미지는 버전 태그로 고정한다.
-   `latest`/`admin-*` 금지.
+   `latest`/`admin-*` 금지. (2026-12-05에 한해 완화: devtools 변형을 추적하는
+   `devtools-latest`를 쓴다. `latest`는 devtools 레이어가 빠진 별도 변형이라 여전히
+   금지 — 위 2026-12-05 항목 참고.)
 7. **공유 디스크는 파티션 단위로만 다룬다.** disko의 `disk` 타입을 파티션 경로에 적용하고,
    p5만 `destroy=true`, p3는 `destroy=false`(기존 vfat이라 `_create`도 skip)로 둔다.
    파티션 테이블·sda·p4·p6은 disko 설정에 등장하지 않는다. PARTUUID를 써서 포맷 후에도
