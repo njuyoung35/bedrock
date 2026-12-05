@@ -1,58 +1,54 @@
-# [SSoT] 도구 카탈로그.
+# [SSoT] L1 = 호스트 baseline 도구 카탈로그.
 #
-# 이 파일이 "무엇을 설치하는가"의 유일한 선언이다. NixOS는 nixos/modules/base.nix가
-# 이 파일을 직접 읽어 environment.systemPackages를 파생하므로, 모듈 안에 패키지
-# 이름을 다시 적지 않는다. 향후 비-NixOS 머신(macOS/데비안)은 mise/chezmoi 투영이
-# 같은 파일을 읽어 같은 도구 집합을 재현한다.
+# 이 파일은 "이 호스트에 항상 있어야 하는 최소 도구"만 담는다. base.nix가 이 파일을
+# 직접 읽어 environment.systemPackages를 만든다.
+#
+# ── 왜 개발 도구를 여기 두지 않는가 ─────────────────────────────────────────
+# OS 계층은 nixos-rebuild로만 바뀌고, 다른 배포판/맥/컨테이너로 가져갈 수 없다.
+# ripgrep·fd·fzf·eza·dust·bat·zoxide 같은 개발자 도구는 L2로 옮겼고, SSoT는
+# dots/dot_config/mise/config.toml 이다. 여기에 다시 넣지 않는다.
+#
+# ── L1 판단 기준 ────────────────────────────────────────────────────────────
+#   1. 부팅/복구/운영(SSH·시크릿·재빌드)에 필요하거나
+#   2. justfile/스크립트가 직접 부르거나 (예: neovim ← just secrets-edit)
+#   3. L2를 설치하는 부트스트랩이거나 (zsh, chezmoi, mise)
+#   4. mise가 지원하지 않는 도구 (tree)
 #
 # 스키마 (도구 이름 = TOML 테이블 키):
-#   layer = "cli" | "dev" | "gui"   분류. 지금은 전부 cli.
-#   nix   = nixpkgs attribute 이름   필수. base.nix가 이 키만 소비한다.
-#   mise  = mise/asdf backend 키     선택. 아직 실행되지 않는 투영용 메타데이터.
-#
-# 새 도구는 여기에만 추가한다. nix 키가 없는 항목은 NixOS에서 무시된다.
+#   nix  = nixpkgs attribute 이름 (필수). base.nix가 이 키만 소비한다.
+#   note = 왜 L1인지 (선택, 문서용)
 
 [git]
-layer = "cli"
 nix = "git"
-mise = "git"
 
 [neovim]
-layer = "cli"
 nix = "neovim"
-mise = "neovim"
-
-[ripgrep]
-layer = "cli"
-nix = "ripgrep"
-mise = "ripgrep"
-
-[fd]
-layer = "cli"
-nix = "fd"
-mise = "fd"
-
-[fzf]
-layer = "cli"
-nix = "fzf"
-mise = "fzf"
+note = "just secrets-edit 가 EDITOR=nvim 으로 직접 부른다"
 
 [just]
-layer = "cli"
 nix = "just"
-mise = "just"
 
 [tmux]
-layer = "cli"
 nix = "tmux"
-mise = "tmux"
 
 [curl]
-layer = "cli"
 nix = "curl"
-mise = "curl"
 
 [jq]
-layer = "cli"
 nix = "jq"
-mise = "jq"
+
+[tree]
+nix = "tree"
+note = "mise 미지원. 다른 OS에서는 apt/brew로 따로 설치한다"
+
+[zsh]
+nix = "zsh"
+note = "로그인 셸. L2 dotfiles의 전제"
+
+[chezmoi]
+nix = "chezmoi"
+note = "L2 dotfiles 적용기"
+
+[mise]
+nix = "mise"
+note = "L2 도구 설치기"

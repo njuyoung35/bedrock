@@ -24,6 +24,7 @@ in
     ../../modules/power.nix
     ../../modules/remote-dev.nix
     ../../modules/apply-gateway.nix
+    ../../modules/user-env.nix
     ../../modules/containers/dsh.nix
   ];
 

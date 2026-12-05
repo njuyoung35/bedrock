@@ -21,6 +21,10 @@ check:
 context:
     @bash "{{repo}}/scripts/host-context.sh"
 
+# L2 사용자 프로필 적용: dotfiles(chezmoi) + 도구(mise). 호스트/컨테이너 공용.
+user-env:
+    bash "{{repo}}/scripts/user-env.sh"
+
 # 호스트 전용 작업. dsh에서는 편집하고, NixOS 적용은 mantle에서 실행한다.
 [private]
 host-ready:

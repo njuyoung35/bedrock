@@ -50,7 +50,8 @@ Windows·데이터와 디스크를 공유한다. 그래서 **파티션 보존 �
 
 | 무엇 | 파일 | 파생되는 것 |
 | --- | --- | --- |
-| 도구 목록 | [`catalog/tools.toml`](./catalog/tools.toml) | `environment.systemPackages` |
+| L1 도구 | [`catalog/tools.toml`](./catalog/tools.toml) | `environment.systemPackages` |
+| L2 프로필 | [`dots/`](./dots) | chezmoi(dotfiles) + mise(도구) |
 | 호스트·서비스 메타데이터 | [`nixos/hosts/mantle/vars.nix`](./nixos/hosts/mantle/vars.nix) | disko 파티션, SSH 키, Tailscale 도메인, Tailscale Serve 엔드포인트, dsh 포트·workspace 경로 |
 | 시크릿 | `secrets/mantle.yaml` (sops 암호문, 커밋) | `/run/secrets/{tailscale_authkey,dsh_env,singbox_config}` |
 
@@ -306,7 +307,8 @@ git grep -nE 'tskey-auth-[A-Za-z0-9]{8,}|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY|AGE-
 - 서버의 공유 체크아웃에서 수정한 내용은 **호스트에서 `sudo just rebuild`**로 적용한다.
   개발 머신에서는 `just deploy <user>@<host>`를 쓸 수 있다. GitHub 동기화는 별도
   `git commit`/`git push`로 수행한다. 릴리스 태그/버전 파일은 두지 않는다.
-- `catalog/tools.toml`에 도구를 추가하면 다음 배포에 자동 반영된다.
+- `catalog/tools.toml`은 **L1(호스트 baseline)만** 담는다. 개발 도구는 `dots/dot_config/mise/config.toml`(L2)에 있다.
+  L1에 넣을지 판단하는 기준은 그 파일 머리말에 있다.
 - `vars.services`에 서비스를 추가하면 Tailscale Serve 엔드포인트가 자동으로 등록된다.
   dsh 컨테이너 안에서 도는 서비스는 `publishFromDsh = true`를 주면 호스트 루프백으로
   포트가 열린다(`vars.services.qs` 참고). 아래 "컨테이너 서비스를 tailnet 도메인으로
@@ -350,6 +352,23 @@ sudo just secrets-verify
 호스트 전용 수정 명령은 mantle 여부·root 권한·읽기 전용 파일시스템을 검사한다.
 HTTP 검증은 4xx/5xx를 실패로 처리하므로, 컨테이너만 살아 있고 dsh 백엔드가 내려간
 502 상태를 성공으로 표시하지 않는다.
+
+### 계층: L1(OS) / L2(사용자 프로필)
+
+| 계층 | 무엇 | 위치 | 적용 방법 |
+| --- | --- | --- | --- |
+| L0 | 부팅·디스크·네트워크·서비스·시크릿 | `nixos/`, `vars.nix` | `sudo just rebuild` |
+| L1 | 호스트 baseline 도구(셸·복구·운영) | `catalog/tools.toml` | rebuild |
+| L2 | dotfiles + 개발 도구 | `dots/` | rebuild 시 자동 또는 `just user-env` |
+| L3 | 컨테이너 이미지 | `vars.services.dsh` | 이미지 태그 교체 |
+
+L2는 **Nix 밖에** 있다. 같은 `dots/`를 NixOS가 아닌 배포판·macOS에도 그대로 적용하는 것이 목적이다.
+
+- dotfiles: chezmoi가 `dots/`를 `$HOME`에 적용
+- 도구: mise가 `dots/dot_config/mise/config.toml`대로 설치 (NixOS systemPackages에 넣지 않는다)
+- 캐시: 설치본은 `MISE_DATA_DIR`, 아카이브는 `MISE_CACHE_DIR`. 호스트는 `$HOME` 아래, 컨테이너는 `/root/.dsh`(영속 볼륨)
+- 적용: `bash scripts/user-env.sh`. 호스트에서는 `bedrock-user-env.service`가 재빌드·부팅 때 자동 실행하고, 컨테이너에는 systemd가 없어 수동/에이전트 실행이다
+- 실패해도 스위치·부팅을 막지 않는다. `systemctl --failed`, `journalctl -u bedrock-user-env`로 확인한다
 
 ### 실행 컨텍스트 식별
 

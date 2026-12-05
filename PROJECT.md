@@ -171,6 +171,31 @@ dsh와 qs 모두 `tcp:443 → http://127.0.0.1:<port>`로 선언된다. 서비�
 `networking.firewall.checkReversePath = "loose"`도 명시했다. nixpkgs 기본값과 같아 동작
 변화는 없고, 진단 중 의도를 남긴 기록이다.
 
+**계층 분리: L1(OS) / L2(사용자 프로필).** 개발 도구를 NixOS `systemPackages`에 두면
+OS 세대에 묶이고, 다른 배포판·맥·컨테이너로 가져갈 수 없다. 그래서 도구를 두 층으로
+나눴다. **L1**은 `catalog/tools.toml`(git, neovim, just, tmux, curl, jq, tree, zsh,
+chezmoi, mise)로 `environment.systemPackages`에 들어가고, **L2**는 `dots/`(chezmoi
+dotfiles + `dots/dot_config/mise/config.toml`의 mise 도구)로 Nix 밖에서 관리한다.
+무엇을 L1에 두는지는 catalog 머리말의 판단 기준에 적었다.
+
+L2 적용은 `scripts/user-env.sh` 하나로 통일했다. 호스트에서는
+`bedrock-user-env.service`가 재빌드·부팅 때 관리자 사용자로 실행하고, dsh 컨테이너에는
+systemd가 없어 수동/에이전트가 실행한다. 적용 실패가 스위치나 부팅을 막지 않도록
+oneshot으로 분리했고(TimeoutStartSec=15min), 실패는 `systemctl --failed`로 드러난다.
+
+**캐시는 mise가 담당한다.** 설치본은 `MISE_DATA_DIR`, 내려받은 아카이브는
+`MISE_CACHE_DIR`에 남고 둘 다 영속 경로다(호스트는 `$HOME` 아래, 컨테이너는
+`/root/.dsh`). 컨테이너의 `$HOME`은 재생성 시 사라지므로 `dsh.nix`가 두 변수를 영속
+볼륨으로 주입한다. 같은 버전이 이미 있으면 `mise install`은 사실상 no-op이다.
+
+**셸은 zsh.** `programs.zsh`로 셸을 제공하고 관리자 로그인 셸을 zsh로 바꿨다.
+`.zshrc`·p10k·zinit 플러그인은 L2 소유라 NixOS가 아닌 환경에서도 같은 파일이 쓰인다.
+zinit은 첫 실행에 GitHub clone이 필요하므로, 실패해도 셸이 뜨도록 모든 단계를 가드했다.
+GUI/세션 의존 항목(xdg-open, wl-paste, secret-tool, 프린터)은 공통 dotfile에서 제외했다.
+
+이전 결정과의 관계: `catalog/tools.toml`은 이제 **L1 카탈로그**다. ripgrep/fd/fzf/eza/
+dust/bat/zoxide 같은 개발 도구를 다시 여기 넣지 않는다.
+
 **보안 모델 명시.** 컨테이너는 호스트를 직접 조작할 수 없지만, 저장소에 쓸 수 있는 주체는
 다음 재빌드에서 root를 얻는다. 격리는 즉시성과 실수 반경을 줄이는 것이지 권한을 없애는
 것이 아니다. `AGENTS.md`에 이 점과 "재빌드 게이트를 우회하는 장치를 스스로 만들지 않는다"를
@@ -374,4 +399,5 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
   경로 제거 및 disko destroy 비활성화. 문서의 설치 상태 드리프트 정정. 실행 컨텍스트
   라우팅(AGENTS.md + host-context), 콘솔 백라이트/블랭킹, 뚜껑 닫기 무시, nix-ld.
   컨테이너→호스트 재빌드 게이트웨이(강제 명령 SSH, B안). 컨테이너 서비스(qs) 포트 게시.
-  Caddy 제거 및 Tailscale Serve 선언화(dsh/qs).
+  Caddy 제거 및 Tailscale Serve 선언화(dsh/qs). L1/L2 계층 분리, zsh 전환,
+  bedrock-user-env.service(chezmoi+mise).

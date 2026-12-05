@@ -51,6 +51,9 @@ in
           BEDROCK_APPLY_HOST = vars.applyGateway.host;
           BEDROCK_APPLY_PORT = toString vars.applyGateway.port;
           BEDROCK_APPLY_USER = vars.applyGateway.user;
+          # L2 도구(mise)를 영속 볼륨에 둔다. 컨테이너의 $HOME은 재생성 시 사라진다.
+          MISE_DATA_DIR = "/root/.dsh/mise/data";
+          MISE_CACHE_DIR = "/root/.dsh/mise/cache";
         };
 
         environmentFiles = [ config.sops.secrets.dsh_env.path ];

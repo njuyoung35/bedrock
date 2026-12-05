@@ -1,0 +1,17 @@
+# bedrock L2 — mise 도구 목록의 SSoT.
+#
+# 여기 있는 도구는 NixOS systemPackages에 넣지 않는다(OS 계층과 분리).
+# 설치: bash scripts/user-env.sh   또는   mise install
+#
+# 버전을 고정하지 않고 "latest"를 쓴다. 재현성을 강화하려면 `mise lock`으로
+# 해석된 버전을 잠그고(생성되는 mise.lock을 커밋) 또는 아래를 정확한 버전으로
+# 바꾼다. `mise ls-remote <tool>` 로 사용 가능한 버전을 확인한다.
+
+[tools]
+ripgrep = "latest"
+fd = "latest"
+fzf = "latest"
+bat = "latest"
+eza = "latest"
+dust = "latest"
+zoxide = "latest"

@@ -1,0 +1,87 @@
+# bedrock L2 — 공통 zsh 설정.
+# 적용: bash scripts/user-env.sh   (chezmoi apply + mise install)
+#
+# 원칙: 이 파일은 Linux 배포판·NixOS·macOS에서 그대로 동작해야 한다.
+#   - GUI/세션 의존 항목(xdg-open, wl-paste, firefox, lp, secret-tool)은 넣지 않는다.
+#   - 홈 경로를 하드코딩하지 않는다($HOME 기준).
+#   - 도구는 mise가 관리하고, 여기서는 shims를 PATH에 넣는다.
+
+# ── mise ───────────────────────────────────────────────────────────────────
+# MISE_DATA_DIR은 dsh 컨테이너에서 /root/.dsh(영속 볼륨)로 주입된다.
+export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
+case ":$PATH:" in
+  *":$MISE_DATA_DIR/shims:"*) ;;
+  *) PATH="$MISE_DATA_DIR/shims:$PATH" ;;
+esac
+export PATH
+
+# ── 히스토리 ───────────────────────────────────────────────────────────────
+HISTFILE="$HOME/.zsh_history"
+HISTSIZE=10000
+SAVEHIST=10000
+setopt APPEND_HISTORY INC_APPEND_HISTORY SHARE_HISTORY
+setopt HIST_EXPIRE_DUPS_FIRST HIST_IGNORE_DUPS HIST_FIND_NO_DUPS
+setopt HIST_SAVE_NO_DUPS HIST_REDUCE_BLANKS
+
+# ── 로케일/에디터 ──────────────────────────────────────────────────────────
+export LANG="${LANG:-en_US.UTF-8}"
+export VISUAL=nvim
+export EDITOR=nvim
+export SYSTEM_EDITOR=nvim
+
+# ── zinit + powerlevel10k ──────────────────────────────────────────────────
+# 첫 실행에서 GitHub clone이 필요하다(네트워크). 실패해도 셸은 떠야 하므로
+# 모든 단계를 가드한다.
+ZINIT_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/zinit/zinit.git"
+if [ ! -d "$ZINIT_HOME" ]; then
+  mkdir -p "$(dirname "$ZINIT_HOME")"
+  git clone --depth 1 https://github.com/zdharma-continuum/zinit.git "$ZINIT_HOME" 2>/dev/null || true
+fi
+
+if [ -r "$ZINIT_HOME/zinit.zsh" ]; then
+  source "$ZINIT_HOME/zinit.zsh"
+
+  # instant prompt (있으면)
+  if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
+    source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
+  fi
+
+  zinit ice depth=1; zinit light romkatv/powerlevel10k || true
+  zinit light zsh-users/zsh-completions || true
+  zinit light zsh-users/zsh-autosuggestions || true
+  # syntax-highlighting은 마지막에
+  zinit light zsh-users/zsh-syntax-highlighting || true
+
+  [[ ! -f "$HOME/.p10k.zsh" ]] || source "$HOME/.p10k.zsh"
+fi
+
+# ── 완성 ───────────────────────────────────────────────────────────────────
+autoload -U compinit && compinit -i
+zstyle ':completion:*' completer _complete _ignored _files
+zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=*'
+zstyle ':completion:*' group-name ''
+zstyle ':completion:*' format '%B%d%b'
+zstyle ':completion:*' menu select
+
+# ── 도구 초기화 (mise 설치분) ──────────────────────────────────────────────
+if command -v zoxide >/dev/null 2>&1; then
+  eval "$(zoxide init zsh)"
+fi
+if command -v fzf >/dev/null 2>&1; then
+  source <(fzf --zsh) 2>/dev/null || true
+fi
+
+# ── alias ──────────────────────────────────────────────────────────────────
+alias ls='eza'
+alias l='eza -l --group-directories-first'
+alias lt='eza -l --sort=newest'
+alias llt='eza -l --sort=newest --git --icons'
+alias z='zoxide'
+alias rgi='rg -i'
+
+# bedrock 저장소로 바로 이동 (BEDROCK_DIR은 시스템이 주입한다)
+if [ -n "${BEDROCK_DIR:-}" ] && [ -d "$BEDROCK_DIR" ]; then
+  alias bd='cd "$BEDROCK_DIR"'
+  # L2 재적용 (dotfiles + 도구)
+  alias bedrock-env='bash "$BEDROCK_DIR/scripts/user-env.sh"'
+fi
