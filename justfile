@@ -25,6 +25,12 @@ context:
 user-env:
     bash "{{repo}}/scripts/user-env.sh"
 
+# 비 NixOS 호스트까지 포함해 L1 baseline + L2를 준비한다. 기본은 계획만.
+#   just bootstrap-host          # 계획 확인
+#   just bootstrap-host --apply  # 실제 실행 (sudo 없이)
+bootstrap-host mode="plan":
+    bash "{{repo}}/scripts/bootstrap-host.sh" "{{mode}}"
+
 # 호스트 전용 작업. dsh에서는 편집하고, NixOS 적용은 mantle에서 실행한다.
 [private]
 host-ready:

@@ -35,7 +35,7 @@ bash scripts/host-context.sh
 | L2 프로필 | [dots/](dots/) | chezmoi dotfiles + mise 도구. Nix 밖 계층 |
 | 모듈 | [nixos/modules/](nixos/modules/) | base / networking / sops / power / remote-dev / apply-gateway / user-env / containers |
 | 제어면 | [justfile](justfile) | 호스트 전용 레시피는 `host-ready` 가드가 있다 |
-| 스크립트 | [scripts/](scripts/) | `host-context.sh`(컨텍스트 판정), `host-apply.sh`(재빌드 게이트) |
+| 스크립트 | [scripts/](scripts/) | `host-context.sh`(컨텍스트 판정), `host-apply.sh`(재빌드 게이트), `user-env.sh`(L2 적용), `bootstrap-host.sh`(비 NixOS 호스트) |
 | 컨텍스트 문서 | [docs/contexts/](docs/contexts/) | 이 파일이 라우팅하는 대상 |
 | 연대기 | [PROJECT.md](PROJECT.md) | 결정과 배경. 릴리스 노트 대신 이 문서 |
 | 운영 안내 | [README.md](README.md) | 설치/재설치/운영 |

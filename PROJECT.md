@@ -196,6 +196,20 @@ GUI/세션 의존 항목(xdg-open, wl-paste, secret-tool, 프린터)은 공통 d
 이전 결정과의 관계: `catalog/tools.toml`은 이제 **L1 카탈로그**다. ripgrep/fd/fzf/eza/
 dust/bat/zoxide 같은 개발 도구를 다시 여기 넣지 않는다.
 
+**L2의 구멍을 Nix로 메운다.** mise는 버전 관리자이지 패키지 관리자가 아니다. zsh·tree처럼
+배포판 패키지로 존재하는 것은 mise에 없고, 그래서 "dotfiles + mise"만으로는 호스트를 온전히
+재현할 수 없다. OS 패키지 매니저(apt/pacman/yay/brew)를 라우팅하는 대신 **Nix을 중앙
+라우터로** 쓰기로 했다. OS마다 다른 일은 Nix 설치 단 한 단계로 줄고, 그 다음은
+`catalog/tools.toml`의 L1을 `nix profile install`로 설치하면 Debian·Arch·macOS에서 같은
+도구 집합이 나온다.
+
+`scripts/bootstrap-host.sh`가 그 순서를 담는다: ① Nix 확보(유일한 OS 분기, 계획만 출력하고
+`--apply`에서만 실행) ② L1을 `nix profile install`(NixOS는 systemPackages가 이미 하므로
+건너뜀) ③ `user-env.sh`. 로그인 셸 변경만 sudo가 필요해 자동화하지 않고 안내한다.
+
+이 결정으로 층의 의미가 조금 바뀐다. L1은 "NixOS 전용"이 아니라 **Nix로 재현되는 baseline**
+이고, NixOS에서는 그중 일부를 systemPackages로 미리 깔아 두는 것이다.
+
 **보안 모델 명시.** 컨테이너는 호스트를 직접 조작할 수 없지만, 저장소에 쓸 수 있는 주체는
 다음 재빌드에서 root를 얻는다. 격리는 즉시성과 실수 반경을 줄이는 것이지 권한을 없애는
 것이 아니다. `AGENTS.md`에 이 점과 "재빌드 게이트를 우회하는 장치를 스스로 만들지 않는다"를
@@ -400,4 +414,4 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
   라우팅(AGENTS.md + host-context), 콘솔 백라이트/블랭킹, 뚜껑 닫기 무시, nix-ld.
   컨테이너→호스트 재빌드 게이트웨이(강제 명령 SSH, B안). 컨테이너 서비스(qs) 포트 게시.
   Caddy 제거 및 Tailscale Serve 선언화(dsh/qs). L1/L2 계층 분리, zsh 전환,
-  bedrock-user-env.service(chezmoi+mise).
+  bedrock-user-env.service(chezmoi+mise). 비 NixOS 호스트용 bootstrap-host(Nix 라우터).

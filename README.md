@@ -370,6 +370,36 @@ L2는 **Nix 밖에** 있다. 같은 `dots/`를 NixOS가 아닌 배포판·macOS�
 - 적용: `bash scripts/user-env.sh`. 호스트에서는 `bedrock-user-env.service`가 재빌드·부팅 때 자동 실행하고, 컨테이너에는 systemd가 없어 수동/에이전트 실행이다
 - 실패해도 스위치·부팅을 막지 않는다. `systemctl --failed`, `journalctl -u bedrock-user-env`로 확인한다
 
+### 다른 호스트 부트스트랩 (NixOS가 아닌 호스트)
+
+**OS 패키지 매니저를 라우팅하지 않는다.** OS마다 다른 일은 **Nix 설치 단 하나**이고,
+그 다음은 Nix가 처리한다.
+
+```bash
+bash scripts/bootstrap-host.sh            # 계획만 출력
+bash scripts/bootstrap-host.sh --apply    # 실제 실행 (sudo 없이)
+# 호스트에 just가 있으면: just bootstrap-host / just bootstrap-host --apply
+```
+
+| 단계 | 하는 일 | OS 분기 |
+| --- | --- | --- |
+| 1 | Nix 확보 | ✅ **유일한 분기** (apt / pacman / brew / 공식 설치 안내) |
+| 2 | `catalog/tools.toml`의 L1을 `nix profile install` | 없음 |
+| 3 | `scripts/user-env.sh` (chezmoi + mise) | 없음 |
+
+NixOS 호스트에서는 2단계를 건너뛴다(L1이 이미 `environment.systemPackages`에 있다).
+
+**mise만으로 L2를 덮지 않는 이유**: mise는 버전 관리자다. 릴리스 아티팩트가 있는 도구는
+잘 다루지만 `zsh`·`tree`처럼 배포판 패키지로 존재하는 것은 다루지 못한다. 그 구멍을 Nix가
+메운다 — macOS(x86_64/aarch64)와 임의의 Linux에서 같은 nixpkgs를 쓰므로, 호스트마다 다른
+패키지 매니저를 부르는 코드가 필요 없다.
+
+로그인 셸 변경은 자동화하지 않는다(계정 속성이라 sudo가 필요하다).
+
+```bash
+chsh -s "$(command -v zsh)"
+```
+
 ### 실행 컨텍스트 식별
 
 dsh는 호스트 정보를 직접 볼 수 없다. 호스트의 `dsh-host-context.service`가 공유
