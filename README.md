@@ -272,7 +272,8 @@ nix eval --json .#nixosConfigurations.mantle.config.services.tailscale.serve.ser
   --apply 's: builtins.mapAttrs (n: v: v.endpoints) s'
 
 # 8) 평문 시크릿 점검
-git grep -nE 'tskey-auth-[A-Za-z0-9]{8,}|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY|age1[a-z0-9]{20,}'
+#    age1... 은 *공개* 수신자라 커밋해도 된다(.sops.yaml). 여기서는 개인키/토큰만 찾는다.
+git grep -nE 'tskey-auth-[A-Za-z0-9]{8,}|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY|AGE-SECRET-KEY-1[A-Z0-9]{10,}'
 ```
 
 기대 결과:
