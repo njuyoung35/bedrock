@@ -1,0 +1,141 @@
+# 비 NixOS 호스트/컨테이너에 설치할 패키지의 선언적 열거.
+#
+# ── 역할 ────────────────────────────────────────────────────────────────────
+#   NixOS:            catalog/tools.toml(L1) + mise(L2). 이 파일을 쓰지 않는다.
+#   그 외 호스트:      이 파일을 읽고 사람이 직접 설치한다(자동화 없음).
+#   컨테이너:          scripts/provision.sh 가 이 파일을 읽어 자동 설치한다.
+#
+# ── 이름은 "바이너리 패키지" 기준 ────────────────────────────────────────────
+# Debian은 source 패키지명과 설치 이름이 다르다(예: eza의 source는 rust-eza,
+# 설치 이름은 eza). 그래서 배포판별 이름을 여기에 직접 적는다.
+# 설치 후 바이너리 이름이 달라지는 경우는 note에 적었다.
+#
+# ── 왜 Repology 같은 통합 API로 런타임 해석하지 않는가 ──────────────────────
+# 2026-12-06 실측: Repology는 Debian에서 source 이름을 주고(eza → rust-eza),
+# tree는 프로젝트가 아예 조회되지 않았다. 그 이름으로 apt install 하면 실패한다.
+# 통합 레지스트리는 "작성 보조"로만 쓰고, 설치 경로에서는 이 표를 신뢰한다.
+#
+# 스키마: [<도구>] 아래에 배포판 키. layer는 base | dev.
+#   apt / pacman / apk / dnf / brew / note
+
+[zsh]
+layer = "base"
+apt = "zsh"
+pacman = "zsh"
+apk = "zsh"
+dnf = "zsh"
+brew = "zsh"
+
+[git]
+layer = "base"
+apt = "git"
+pacman = "git"
+apk = "git"
+dnf = "git"
+brew = "git"
+
+[curl]
+layer = "base"
+apt = "curl"
+pacman = "curl"
+apk = "curl"
+dnf = "curl"
+brew = "curl"
+
+[jq]
+layer = "base"
+apt = "jq"
+pacman = "jq"
+apk = "jq"
+dnf = "jq"
+brew = "jq"
+
+[tree]
+layer = "base"
+apt = "tree"
+pacman = "tree"
+apk = "tree"
+dnf = "tree"
+brew = "tree"
+
+[tmux]
+layer = "base"
+apt = "tmux"
+pacman = "tmux"
+apk = "tmux"
+dnf = "tmux"
+brew = "tmux"
+
+[neovim]
+layer = "base"
+apt = "neovim"
+pacman = "neovim"
+apk = "neovim"
+dnf = "neovim"
+brew = "neovim"
+
+[just]
+layer = "base"
+apt = "just"
+pacman = "just"
+brew = "just"
+note = "배포판에 없으면 mise(https://mise.jdx.dev) 또는 GitHub 릴리스로"
+
+[ripgrep]
+layer = "dev"
+apt = "ripgrep"
+pacman = "ripgrep"
+apk = "ripgrep"
+dnf = "ripgrep"
+brew = "ripgrep"
+
+[fd]
+layer = "dev"
+apt = "fd-find"
+pacman = "fd"
+apk = "fd"
+dnf = "fd-find"
+brew = "fd"
+note = "Debian은 바이너리가 fdfind 이다 (alias fd=fdfind)"
+
+[fzf]
+layer = "dev"
+apt = "fzf"
+pacman = "fzf"
+apk = "fzf"
+dnf = "fzf"
+brew = "fzf"
+
+[bat]
+layer = "dev"
+apt = "bat"
+pacman = "bat"
+apk = "bat"
+dnf = "bat"
+brew = "bat"
+note = "Debian은 바이너리가 batcat 이다 (alias bat=batcat)"
+
+[eza]
+layer = "dev"
+apt = "eza"
+pacman = "eza"
+apk = "eza"
+dnf = "eza"
+brew = "eza"
+
+[dust]
+layer = "dev"
+apt = "du-dust"
+pacman = "dust"
+apk = "dust"
+dnf = "du-dust"
+brew = "dust"
+note = "Debian 패키지명은 du-dust, 바이너리는 dust"
+
+[zoxide]
+layer = "dev"
+apt = "zoxide"
+pacman = "zoxide"
+apk = "zoxide"
+dnf = "zoxide"
+brew = "zoxide"

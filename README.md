@@ -370,35 +370,29 @@ L2는 **Nix 밖에** 있다. 같은 `dots/`를 NixOS가 아닌 배포판·macOS�
 - 적용: `bash scripts/user-env.sh`. 호스트에서는 `bedrock-user-env.service`가 재빌드·부팅 때 자동 실행하고, 컨테이너에는 systemd가 없어 수동/에이전트 실행이다
 - 실패해도 스위치·부팅을 막지 않는다. `systemctl --failed`, `journalctl -u bedrock-user-env`로 확인한다
 
-### 다른 호스트 부트스트랩 (NixOS가 아닌 호스트)
+### 다른 호스트/컨테이너 프로비저닝
 
-**OS 패키지 매니저를 라우팅하지 않는다.** OS마다 다른 일은 **Nix 설치 단 하나**이고,
-그 다음은 Nix가 처리한다.
+Nix나 mise로 모든 호스트를 덮으려 하지 않는다. **비 NixOS 호스트에서는 목록을 보고 직접
+설치**하고, 컨테이너처럼 반복 생성되는 환경에서만 스크립트를 쓴다.
 
-```bash
-bash scripts/bootstrap-host.sh            # 계획만 출력
-bash scripts/bootstrap-host.sh --apply    # 실제 실행 (sudo 없이)
-# 호스트에 just가 있으면: just bootstrap-host / just bootstrap-host --apply
-```
+- 선언: [`catalog/packages.toml`](./catalog/packages.toml) — 도구별 배포판 패키지 이름
+- 조회: `bash scripts/provision.sh` (계획만) 또는 `just provision`
+- 설치: `--apply`(base) / `--all`(dev 포함) / `--with-mise`(mise·chezmoi 공식 설치)
+- clone 없이:
 
-| 단계 | 하는 일 | OS 분기 |
-| --- | --- | --- |
-| 1 | Nix 확보 | ✅ **유일한 분기** (apt / pacman / brew / 공식 설치 안내) |
-| 2 | `catalog/tools.toml`의 L1을 `nix profile install` | 없음 |
-| 3 | `scripts/user-env.sh` (chezmoi + mise) | 없음 |
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/njuyoung35/bedrock/main/scripts/provision.sh | bash -s -- --apply
+  ```
 
-NixOS 호스트에서는 2단계를 건너뛴다(L1이 이미 `environment.systemPackages`에 있다).
+패키지 이름은 **바이너리 패키지 기준**으로 표에 직접 적었다. Debian에서 `eza`의 source는
+`rust-eza`이고, `fd`/`bat`은 바이너리가 `fdfind`/`batcat`이다.
 
-**mise만으로 L2를 덮지 않는 이유**: mise는 버전 관리자다. 릴리스 아티팩트가 있는 도구는
-잘 다루지만 `zsh`·`tree`처럼 배포판 패키지로 존재하는 것은 다루지 못한다. 그 구멍을 Nix가
-메운다 — macOS(x86_64/aarch64)와 임의의 Linux에서 같은 nixpkgs를 쓰므로, 호스트마다 다른
-패키지 매니저를 부르는 코드가 필요 없다.
+**통합 레지스트리를 런타임에 쓰지 않는 이유**: 2026-12-06 실측에서 Repology는 Debian에
+source 이름을 돌려주고(`eza` → `rust-eza`), `tree`는 프로젝트가 조회되지 않았다. 그 이름으로
+apt를 부르면 실패한다. 레지스트리 API는 표를 채울 때 참고용으로만 쓰고, 설치 경로에서는
+이 표를 신뢰한다.
 
-로그인 셸 변경은 자동화하지 않는다(계정 속성이라 sudo가 필요하다).
-
-```bash
-chsh -s "$(command -v zsh)"
-```
+NixOS는 이 파일을 쓰지 않는다(L1은 `catalog/tools.toml`, L2는 mise).
 
 ### 실행 컨텍스트 식별
 

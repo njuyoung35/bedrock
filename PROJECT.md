@@ -26,6 +26,29 @@ Wi-Fi only)을 NixOS 홈서버로 전환하고, Tailscale 위에서 dsh를 구�
 
 ## 연대기
 
+### 2026-12-06 — 호스트 프로비저닝: Nix 라우터를 접고 선언적 열거로
+
+**배경.** 전날의 "Nix을 중앙 라우터로" 결정을 폐기했다. Nix은 무겁고, 비 NixOS 호스트에
+Nix를 심는 비용이 얻는 것보다 크다. 남는 요구는 둘이었다: (1) NixOS가 아닌 호스트는
+**목록만 보고 사람이 설치**, (2) 컨테이너처럼 반복 생성되는 환경은 **clone 없이 한 줄로**.
+
+**통합 레지스트리 실측.** "apt/pacman 라우팅 대신 통합 API로 패키지 이름을 해석하면 되지
+않나"를 Repology API로 확인했고, 실패했다. Debian에서 `eza`의 source 이름이 `rust-eza`로
+내려와 `apt install rust-eza`가 성립하지 않고, `tree`는 프로젝트 조회 결과가 `[]`였다.
+Debian madison API는 정확했지만(`eza`, `du-dust`, `tree` 확인) 배포판별 API를 다시
+라우팅해야 해서 원래 문제로 돌아간다. 결론: **이름 해석은 런타임이 아니라 작성 시점에
+한 번** 한다.
+
+**구현.** `catalog/packages.toml`에 도구별 배포판 바이너리 패키지 이름을 적었다
+(layer = base | dev, 바이너리명이 다른 경우는 note). `scripts/provision.sh`는 이 표를 읽어
+감지된 패키지 매니저(apt/pacman/apk/dnf/brew)로 설치한다. 기본은 계획만 출력하고
+`--apply`에서만 실행하며, 표에 없는 조합은 조용히 넘어가지 않고 "건너뜀"으로 보고한다.
+raw GitHub에서 받아 쓰므로 clone이 필요 없고, `--with-mise`로 mise·chezmoi 공식 설치까지
+붙는다. `bootstrap-host.sh`(Nix 라우터)는 삭제했다.
+
+**남는 규칙.** NixOS는 `catalog/tools.toml`(L1) + mise(L2)를 그대로 쓴다. 비 NixOS 호스트용
+표는 `catalog/packages.toml` 하나뿐이고, 여기에 Nix나 mise를 다시 넣지 않는다.
+
 ### 2026-12-05 — dsh 재빌드 직후 HTTP 검증 경합
 
 **증상.** `sudo just rebuild` 후 `sudo just secrets-verify`가
@@ -209,6 +232,7 @@ dust/bat/zoxide 같은 개발 도구를 다시 여기 넣지 않는다.
 
 이 결정으로 층의 의미가 조금 바뀐다. L1은 "NixOS 전용"이 아니라 **Nix로 재현되는 baseline**
 이고, NixOS에서는 그중 일부를 systemPackages로 미리 깔아 두는 것이다.
+**이 결정은 다음 날 뒤집혔다 — 아래 2026-12-06 항목 참고.**
 
 **보안 모델 명시.** 컨테이너는 호스트를 직접 조작할 수 없지만, 저장소에 쓸 수 있는 주체는
 다음 재빌드에서 root를 얻는다. 격리는 즉시성과 실수 반경을 줄이는 것이지 권한을 없애는
@@ -414,4 +438,6 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
   라우팅(AGENTS.md + host-context), 콘솔 백라이트/블랭킹, 뚜껑 닫기 무시, nix-ld.
   컨테이너→호스트 재빌드 게이트웨이(강제 명령 SSH, B안). 컨테이너 서비스(qs) 포트 게시.
   Caddy 제거 및 Tailscale Serve 선언화(dsh/qs). L1/L2 계층 분리, zsh 전환,
-  bedrock-user-env.service(chezmoi+mise). 비 NixOS 호스트용 bootstrap-host(Nix 라우터).
+  bedrock-user-env.service(chezmoi+mise).
+- 2026-12-06 — 비 NixOS 호스트 프로비저닝: 선언적 열거(packages.toml) +
+  provision.sh. Nix 라우터 안은 폐기.
