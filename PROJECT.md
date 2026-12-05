@@ -147,6 +147,17 @@ vhost 생성 코드를 삭제하고 `vars.services`를 nixpkgs의 `services.tail
 dsh와 qs 모두 `tcp:443 → http://127.0.0.1:<port>`로 선언된다. 서비스 정의·호스트 승인·ACL은
 콘솔 수동 작업 그대로다.
 
+**네트워크 복구와 sing-box 제거.** Caddy 제거·Tailscale Serve 선언화 직후 접속 문제를
+복구하는 과정에서 sing-box systemd 서비스를 제거했다. sing-box는 TUN 모드에서 라우팅을
+가져갈 수 있어 tailnet·컨테이너 접근을 끊을 수 있는데, 실제 설정은 sops에만 있어 이
+저장소에서는 검증할 수 없다. 제거와 함께 `sops.nix`의 `restartUnits = [ "sing-box.service" ]`
+도 지웠다 — 유닛이 없으면 restartTriggers가 빈 유닛을 만들거나 재시작이 실패한다.
+설정 시크릿(`singbox_config`)은 남겨 두었으므로, 되살리려면 서비스 정의를 복원하고
+restartUnits를 다시 연결하면 된다.
+
+`networking.firewall.checkReversePath = "loose"`도 명시했다. nixpkgs 기본값과 같아 동작
+변화는 없고, 진단 중 의도를 남긴 기록이다.
+
 **보안 모델 명시.** 컨테이너는 호스트를 직접 조작할 수 없지만, 저장소에 쓸 수 있는 주체는
 다음 재빌드에서 root를 얻는다. 격리는 즉시성과 실수 반경을 줄이는 것이지 권한을 없애는
 것이 아니다. `AGENTS.md`에 이 점과 "재빌드 게이트를 우회하는 장치를 스스로 만들지 않는다"를
@@ -309,7 +320,8 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
   아직 없다.
 - 관리자 계정에 콘솔 비밀번호가 없다(SSH 키 전용). 비상 접근 절차(물리 콘솔, 복구 키)는
   아직 문서화하지 않았다.
-- sing-box는 서비스 골격만 있다. 실제 campus↔home 우회 설정과 라우팅 정책은 미정.
+- sing-box는 systemd 서비스를 제거했다(2026-12-05). sops 설정은 남아 있고, 실제
+  campus↔home 우회 설정과 라우팅 정책은 여전히 미정이다.
 - 백업/모니터링 없음.
 
 ---

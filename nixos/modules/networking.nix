@@ -10,6 +10,9 @@
   networking.firewall = {
     enable = true;
     trustedInterfaces = [ "tailscale0" ];
+    # nixpkgs 기본값과 같다("loose"). 동작 변화는 없고, 진단 중 의도를 남긴다.
+    # strict로 올리면 비대칭 라우팅(docker/tailscale)에서 패킷이 드롭될 수 있다.
+    checkReversePath = "loose";
   };
 
   # ── Tailscale ───────────────────────────────────────────────────────────
@@ -40,33 +43,5 @@
         endpoints."tcp:443" = "http://127.0.0.1:${toString svc.port}";
       }
     ) vars.services;
-  };
-
-  # ── sing-box: 캠퍼스↔홈 우회 클라이언트 ─────────────────────────────────
-  systemd.services.sing-box = {
-    description = "sing-box (campus/home bypass client)";
-    wantedBy = [ "multi-user.target" ];
-    wants = [ "network-online.target" ];
-    after = [
-      "network-online.target"
-      "sops-install-secrets.service"
-    ];
-
-    # 시크릿이 아직 없으면 실패 루프 대신 조용히 건너뛴다.
-    unitConfig.ConditionPathExists = config.sops.secrets.singbox_config.path;
-
-    serviceConfig = {
-      ExecStart = "${pkgs.sing-box}/bin/sing-box run -c ${config.sops.secrets.singbox_config.path}";
-      Restart = "on-failure";
-      RestartSec = "5s";
-      # TUN 모드에 필요한 최소 capability. root로 실행하되 bounding set을 좁힌다.
-      CapabilityBoundingSet = [
-        "CAP_NET_ADMIN"
-        "CAP_NET_RAW"
-      ];
-      NoNewPrivileges = true;
-      PrivateTmp = true;
-      # ProtectHome/ProtectSystem은 sing-box의 cache/log 쓰기를 막을 수 있어 걸지 않는다.
-    };
   };
 }

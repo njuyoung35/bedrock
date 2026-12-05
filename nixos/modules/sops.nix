@@ -49,10 +49,11 @@ in
         restartUnits = [ "docker-dsh.service" ];
       };
 
-      # sing-box 설정 JSON. systemd 서비스가 -c 로 직접 읽는다.
+      # sing-box 설정 JSON. 2026-12-05에 systemd 서비스를 제거해 지금은 소비자가 없다.
+      # 설정 자체는 보존한다(되살릴 때 그대로 쓴다). restartUnits는 유닛이 사라지면
+      # 의미가 없거나 빈 유닛을 만들 수 있으므로 비워 둔다.
       singbox_config = {
         mode = "0400";
-        restartUnits = [ "sing-box.service" ];
       };
     };
   };

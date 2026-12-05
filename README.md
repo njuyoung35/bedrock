@@ -315,7 +315,7 @@ git grep -nE 'tskey-auth-[A-Za-z0-9]{8,}|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY|age1
   - sops는 `/root/.config/sops/age/keys.txt`(관리자 age 키)를 사용하고, `nix shell nixpkgs#sops`로 실행한다.
   - `secrets-apply`는 check → commit → deploy → verify를 순서대로 실행한다.
   - GitHub 반영은 암호문을 개발 머신으로 복사해 push하거나 서버에 git 인증을 설정한다.
-  `sops.secrets.*.restartUnits`가 dsh/tailscale/sing-box를 재시작한다.
+  `sops.secrets.*.restartUnits`가 dsh/tailscale을 재시작한다(sing-box 서비스는 제거됨).
 - 재설치하면 호스트 SSH 키가 바뀐다. `.sops.yaml` 수신자를 새 키로 갱신하고 시크릿을
   다시 암호화해야 한다.
 
