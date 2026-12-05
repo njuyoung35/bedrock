@@ -87,5 +87,17 @@ in
       # Tailscale Services 이름은 svc:<subdomain> 규칙을 따른다 (README 참고).
       subdomain = "dsh";
     };
+
+    # dsh 컨테이너 안에서 직접 도는 서비스.
+    # publishFromDsh = true 면 dsh 컨테이너가 호스트 루프백(127.0.0.1:<port>)으로
+    # 포트를 내보내고, Caddy 가 http://qs.<tailnetDomain> → 127.0.0.1:18081 로 프록시한다.
+    #
+    # 주의: 컨테이너 안 프로세스는 반드시 0.0.0.0:18081 에 바인딩해야 한다.
+    # 127.0.0.1 에만 바인딩하면 docker 포트 게시로도 호스트에서 도달할 수 없다.
+    qs = {
+      port = 18081;
+      subdomain = "qs";
+      publishFromDsh = true;
+    };
   };
 }

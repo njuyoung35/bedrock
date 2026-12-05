@@ -131,6 +131,13 @@ root 스크립트는 **커밋 여부 확인 → `just check` → `nixos-rebuild 
 호스트에서 사람이 한 번 `sudo just rebuild`를 해야 하고, 그때 dsh 컨테이너 정의(볼륨/환경)
 가 바뀌어 컨테이너가 재생성된다.
 
+**컨테이너 서비스 노출(qs).** `vars.services`에 `qs`(port 18081, subdomain `qs`)를 추가했다.
+`publishFromDsh = true`인 항목은 dsh 컨테이너가 호스트 루프백으로 포트를 게시하고,
+Caddy 가상호스트는 기존 `mapAttrs'` 경로로 자동 생성된다. docker 포트 게시는 컨테이너 IP로
+DNAT하므로, 컨테이너 안 프로세스가 `127.0.0.1`에만 바인딩하면 호스트에서 닿지 않는다.
+이 함정을 README와 container.md에 적었다. tailnet 노출(`svc:qs`)은 콘솔 서비스 정의·호스트
+승인과 `tailscale serve`가 필요해 수동이다.
+
 **보안 모델 명시.** 컨테이너는 호스트를 직접 조작할 수 없지만, 저장소에 쓸 수 있는 주체는
 다음 재빌드에서 root를 얻는다. 격리는 즉시성과 실수 반경을 줄이는 것이지 권한을 없애는
 것이 아니다. `AGENTS.md`에 이 점과 "재빌드 게이트를 우회하는 장치를 스스로 만들지 않는다"를
@@ -336,4 +343,4 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
 - 2026-12-05 — dsh 공유 workspace 경로와 호스트 rebuild/secrets 레시피. nixos-anywhere
   경로 제거 및 disko destroy 비활성화. 문서의 설치 상태 드리프트 정정. 실행 컨텍스트
   라우팅(AGENTS.md + host-context), 콘솔 백라이트/블랭킹, 뚜껑 닫기 무시, nix-ld.
-  컨테이너→호스트 재빌드 게이트웨이(강제 명령 SSH, B안).
+  컨테이너→호스트 재빌드 게이트웨이(강제 명령 SSH, B안). 컨테이너 서비스(qs) 포트 게시.

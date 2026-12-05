@@ -80,6 +80,22 @@ bash scripts/host-apply.sh
   검토가 유일한 실질 방어선이다.
 - 커밋하지 않은 변경이 있으면 게이트가 거부한다(flake는 git 추적 파일만 본다).
 
+## 포트를 호스트로 노출
+
+컨테이너의 네트워크는 호스트와 분리돼 있다. 호스트에서 `127.0.0.1:<port>`로 닿게 하려면
+`vars.services`에 항목을 추가하고 `publishFromDsh = true`를 준 뒤 재빌드해야 한다
+(포트 매핑은 컨테이너 재생성 시에만 바뀐다).
+
+**바인딩이 핵심이다.** 프로세스는 `0.0.0.0:<port>`에 들어야 한다. `127.0.0.1`에만
+바인딩하면 docker가 컨테이너 IP로 DNAT하므로 호스트에서 `Connection refused`가 된다.
+
+```bash
+ss -tlnp | grep 18081     # 0.0.0.0:18081 또는 *:18081 이어야 한다
+```
+
+외부(tailnet) 노출은 호스트의 Caddy + Tailscale Service가 담당한다.
+README "컨테이너 서비스를 tailnet 도메인으로 노출" 참고.
+
 ## git
 
 커밋은 되고 push는 안 된다. 원격 동기화는 호스트나 개발 머신에서 한다.

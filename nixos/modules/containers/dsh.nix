@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   pkgs,
   vars,
   ...
@@ -7,6 +8,12 @@
 let
   svc = vars.services.dsh;
   stateDir = "/var/lib/dsh";
+
+  # dsh 컨테이너 안에서 도는 추가 서비스의 포트. 호스트 루프백에만 내보내고,
+  # Caddy가 Host 기준으로 127.0.0.1:<port>에 프록시한다.
+  inContainerPorts = lib.mapAttrsToList (_: s: s.port) (
+    lib.filterAttrs (_: s: s.publishFromDsh or false) vars.services
+  );
 in
 {
   # 호스트의 운영 명령이 참조하는 저장소 경로. 컨테이너에는 아래의 별도 경로를 준다.
@@ -25,7 +32,10 @@ in
         image = "ghcr.io/smanx/deepseek-harness:devtools-latest";
 
         # 호스트 루프백에만 바인딩. 외부 노출은 Caddy/Tailscale이 담당한다.
-        ports = [ "127.0.0.1:${toString svc.port}:3080" ];
+        # 컨테이너 안에서 도는 서비스도 같은 방식으로 내보낸다(양쪽 포트 번호 동일).
+        ports =
+          [ "127.0.0.1:${toString svc.port}:3080" ]
+          ++ map (port: "127.0.0.1:${toString port}:${toString port}") inContainerPorts;
 
         # 격리 볼륨 두 개 + 재빌드 요청용 키(읽기 전용).
         # 호스트 홈/~/.ssh 는 마운트하지 않는다.

@@ -310,7 +310,9 @@ git grep -nE 'tskey-auth-[A-Za-z0-9]{8,}|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY|age1
   개발 머신에서는 `just deploy <user>@<host>`를 쓸 수 있다. GitHub 동기화는 별도
   `git commit`/`git push`로 수행한다. 릴리스 태그/버전 파일은 두지 않는다.
 - `catalog/tools.toml`에 도구를 추가하면 다음 배포에 자동 반영된다.
-- `vars.services`에 서비스를 추가하면 Caddy 가상호스트가 자동으로 생긴다.
+- `vars.services`에 서비스를 추가하면 Caddy 가상호스트가 자동으로 생긴다. dsh 컨테이너
+  안에서 도는 서비스는 `publishFromDsh = true`를 주면 호스트 루프백으로 포트가 열린다
+  (`vars.services.qs` 참고). 아래 "컨테이너 서비스를 tailnet 도메인으로 노출" 참고.
 - 시크릿 갱신은 mantle root에서 `just secrets-edit` → `just secrets-apply`.
   - root가 아니면 `sudo just ...` (레시피 내부에는 sudo가 없다).
   - sops는 `/root/.config/sops/age/keys.txt`(관리자 age 키)를 사용하고, `nix shell nixpkgs#sops`로 실행한다.
@@ -431,6 +433,41 @@ ssh njuyoung35@<tailnet-ip>     # 또는 mantle (MagicDNS)
 ```
 
 서버 바이너리는 호스트 홈의 `~/.vscode-server`에 내려간다.
+
+### 컨테이너 서비스를 tailnet 도메인으로 노출
+
+게이트가 두 개다. 둘 다 뚫어야 밖에서 닿는다.
+
+1. **컨테이너 → 호스트**: docker 포트 게시. `vars.services.<name>.publishFromDsh = true`면
+   dsh 컨테이너가 `127.0.0.1:<port>`로 내보낸다(호스트 루프백에만, LAN 비노출).
+2. **호스트 → tailnet**: Caddy 가상호스트는 `vars.services`에서 자동 생성되고, 외부 HTTPS는
+   Tailscale Service가 담당한다. 서비스 정의·호스트 승인·ACL은 콘솔 수동 작업이다.
+
+> **바인딩 주의.** docker의 포트 게시는 컨테이너 IP로 DNAT한다. 컨테이너 안 프로세스가
+> `127.0.0.1:<port>`에만 바인딩하면 게시해도 호스트에서 `Connection refused`가 된다.
+> 반드시 `0.0.0.0:<port>`(또는 컨테이너 IP)에 바인딩한다.
+
+현재 구성된 `qs` 예시:
+
+| 무엇 | 값 |
+| --- | --- |
+| `vars.services.qs.port` | `18081` |
+| 컨테이너 게시 | `127.0.0.1:18081:18081` |
+| Caddy vhost | `http://qs.<tailnetDomain>` → `127.0.0.1:18081` |
+| Tailscale Service | `svc:qs` (tcp:443) |
+| 공개 이름 | `https://qs.<tailnetDomain>` |
+
+```bash
+# mantle에서 (콘솔에서 svc:qs 정의·호스트 승인 후)
+sudo tailscale serve --service=svc:qs --https=443 http://127.0.0.1:80
+sudo tailscale serve status
+
+# 호스트에서 1차 확인
+curl -fsS -o /dev/null -w 'qs:%{http_code}\n' http://127.0.0.1:18081/
+```
+
+Tailscale Serve가 TLS를 끝내고 Caddy가 Host로 라우팅한다. Caddy를 건너뛰고
+`http://127.0.0.1:18081`로 바로 보내도 된다(홉 하나 감소, vhost 규칙 미적용).
 
 ### Tailscale SSH 접근 — 22번이 막힐 때
 
