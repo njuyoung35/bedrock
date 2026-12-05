@@ -1,6 +1,6 @@
 # [SSoT] mantle의 물리/네트워크/서비스 메타데이터.
 #
-# 여기 값만 채우면 disko, SSH, Tailscale, Caddy, dsh 컨테이너가 같은 값을
+# 여기 값만 채우면 disko, SSH, Tailscale, Tailscale Serve, dsh 컨테이너가 같은 값을
 # 파생해서 따라온다. IP·포트·도메인·디스크 경로를 다른 파일에 다시 적지 않는다.
 #
 # 이 호스트는 LG Gram 15ZD990(i5-8265U)에 Windows/데이터와 디스크를 공유한다.
@@ -78,9 +78,9 @@ in
   };
 
   # 서비스 포트/서브도메인 맵. 여기에 항목을 추가하면
-  #   - Caddy 가 http://<subdomain>.<tailnetDomain> → 127.0.0.1:<port> 가상호스트를 자동 생성
-  #   - 해당 서비스의 컨테이너 모듈이 같은 port 를 참조
-  # 한다. 지금은 dsh 하나.
+  #   - Tailscale Serve 가 https://<subdomain>.<tailnetDomain> → 127.0.0.1:<port> 를 광고
+  #   - publishFromDsh = true 면 dsh 컨테이너가 같은 포트를 호스트 루프백으로 게시
+  # 한다. 리버스 프록시 계층은 두지 않는다(2026-12-05에 Caddy 제거).
   services = {
     dsh = {
       port = 3080;
@@ -90,7 +90,8 @@ in
 
     # dsh 컨테이너 안에서 직접 도는 서비스.
     # publishFromDsh = true 면 dsh 컨테이너가 호스트 루프백(127.0.0.1:<port>)으로
-    # 포트를 내보내고, Caddy 가 http://qs.<tailnetDomain> → 127.0.0.1:18081 로 프록시한다.
+    # 포트를 내보내고, Tailscale Serve 가 https://qs.<tailnetDomain> → 127.0.0.1:18081 로
+    # 넘긴다.
     #
     # 주의: 컨테이너 안 프로세스는 반드시 0.0.0.0:18081 에 바인딩해야 한다.
     # 127.0.0.1 에만 바인딩하면 docker 포트 게시로도 호스트에서 도달할 수 없다.

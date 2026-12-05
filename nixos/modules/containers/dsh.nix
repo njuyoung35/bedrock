@@ -10,7 +10,7 @@ let
   stateDir = "/var/lib/dsh";
 
   # dsh 컨테이너 안에서 도는 추가 서비스의 포트. 호스트 루프백에만 내보내고,
-  # Caddy가 Host 기준으로 127.0.0.1:<port>에 프록시한다.
+  # Tailscale Serve가 svc:<subdomain> 엔드포인트에서 127.0.0.1:<port>로 넘긴다.
   inContainerPorts = lib.mapAttrsToList (_: s: s.port) (
     lib.filterAttrs (_: s: s.publishFromDsh or false) vars.services
   );
@@ -31,7 +31,7 @@ in
         # 재현성을 최우선으로 하려면 `devtools-<version>` 태그로 고정한다.
         image = "ghcr.io/smanx/deepseek-harness:devtools-latest";
 
-        # 호스트 루프백에만 바인딩. 외부 노출은 Caddy/Tailscale이 담당한다.
+        # 호스트 루프백에만 바인딩. 외부 노출은 Tailscale Serve가 담당한다.
         # 컨테이너 안에서 도는 서비스도 같은 방식으로 내보낸다(양쪽 포트 번호 동일).
         ports =
           [ "127.0.0.1:${toString svc.port}:3080" ]

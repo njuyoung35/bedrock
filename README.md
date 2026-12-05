@@ -25,7 +25,7 @@ Windows·데이터와 디스크를 공유한다. 그래서 **파티션 보존 �
 | 부트로더 | GRUB (ESP에 EFI 바이너리, 커널/initrd는 ext4 `/boot`) |
 | 디스크 | WD Blue SN570 1TB `nvme0n1` 공유. Windows(sda)·데이터(p4)는 불가침 |
 | 설치 | **USB NixOS ISO 수동 설치 완료** (2026-12-04, p5를 `mkfs.ext4 -F`로 명시 포맷). 재설치는 §3.4 |
-| 네트워크 | NetworkManager(Wi-Fi), Tailscale, Caddy(loopback), Tailscale Serve/Services |
+| 네트워크 | NetworkManager(Wi-Fi), Tailscale, Tailscale Serve/Services |
 | 시크릿 | sops-nix, 호스트 SSH Ed25519 키에서 age 키 유도 |
 | 컨테이너 | Docker + `ghcr.io/smanx/deepseek-harness:devtools-latest` (devtools 변형 추적) |
 
@@ -51,7 +51,7 @@ Windows·데이터와 디스크를 공유한다. 그래서 **파티션 보존 �
 | 무엇 | 파일 | 파생되는 것 |
 | --- | --- | --- |
 | 도구 목록 | [`catalog/tools.toml`](./catalog/tools.toml) | `environment.systemPackages` |
-| 호스트·서비스 메타데이터 | [`nixos/hosts/mantle/vars.nix`](./nixos/hosts/mantle/vars.nix) | disko 파티션, SSH 키, Tailscale 도메인, Caddy vhost, dsh 포트·workspace 경로 |
+| 호스트·서비스 메타데이터 | [`nixos/hosts/mantle/vars.nix`](./nixos/hosts/mantle/vars.nix) | disko 파티션, SSH 키, Tailscale 도메인, Tailscale Serve 엔드포인트, dsh 포트·workspace 경로 |
 | 시크릿 | `secrets/mantle.yaml` (sops 암호문, 커밋) | `/run/secrets/{tailscale_authkey,dsh_env,singbox_config}` |
 
 > flake는 **git이 추적하는 파일만** 본다. 새 파일(특히 `secrets/mantle.yaml`)은
@@ -222,16 +222,12 @@ ssh njuyoung35@<LAN-IP>    # 또는 ssh root@<LAN-IP>
 2. **Services** → `dsh` 서비스 정의 (`tcp:443`).
 3. 새 노드가 **tag 기반 identity**를 쓰도록 auth key에 `tag:server`를 붙인다.
 4. 서비스 호스트 승인(또는 autoApprovers).
-5. 서버에서 광고.
+5. `https://dsh.crayfish-heptatonic.ts.net` 접속.
 
-   ```bash
-   sudo tailscale serve --service=svc:dsh --https=443 http://127.0.0.1:80
-   ```
-
-6. `https://dsh.crayfish-heptatonic.ts.net` 접속.
-
-Caddy는 `127.0.0.1:80`에만 bind하고, Tailscale Serve가 TLS를 끝낸다. tailnet에서
-Host 헤더로 `:80`을 직접 치는 우회는 막힌다.
+광고는 [networking.nix](./nixos/modules/networking.nix)의 `services.tailscale.serve`가
+선언적으로 처리한다. `vars.services`의 각 항목이 `svc:<subdomain>` → `tcp:443` →
+`http://127.0.0.1:<port>`로 등록되고, `tailscale serve set-config --all`로 적용된다.
+수동 `tailscale serve` 명령은 필요 없다.
 
 **B. Tailscale Services 없이 (SSH 터널)**
 
@@ -271,9 +267,9 @@ nix eval --json .#nixosConfigurations.mantle.config.environment.systemPackages \
 nix eval --json .#nixosConfigurations.mantle.config.virtualisation.oci-containers.containers.dsh \
   --apply 'c: { inherit (c) image ports volumes environmentFiles extraOptions; }'
 
-# 7) Caddy: 실제 도메인 + loopback bind
-nix eval --json .#nixosConfigurations.mantle.config.services.caddy.virtualHosts \
-  --apply 'v: builtins.mapAttrs (n: x: { inherit (x) listenAddresses extraConfig; }) v'
+# 7) Tailscale Serve 엔드포인트 (svc:<subdomain> → tcp:443 → 127.0.0.1:<port>)
+nix eval --json .#nixosConfigurations.mantle.config.services.tailscale.serve.services \
+  --apply 's: builtins.mapAttrs (n: v: v.endpoints) s'
 
 # 8) 평문 시크릿 점검
 git grep -nE 'tskey-auth-[A-Za-z0-9]{8,}|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY|age1[a-z0-9]{20,}'
@@ -285,7 +281,7 @@ git grep -nE 'tskey-auth-[A-Za-z0-9]{8,}|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY|age1
 - 2) → `root.destroy=true`, `esp.destroy=false`
 - 3) → `/` ext4, `/boot/efi` vfat
 - 4) → `grub=true`, `efiMount="/boot/efi"`
-- 7) → `listenAddresses=["127.0.0.1"]`
+- 7) → `svc:dsh`/`svc:qs` 가 각각 `tcp:443` → `http://127.0.0.1:<port>`
 
 ---
 
@@ -310,9 +306,10 @@ git grep -nE 'tskey-auth-[A-Za-z0-9]{8,}|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY|age1
   개발 머신에서는 `just deploy <user>@<host>`를 쓸 수 있다. GitHub 동기화는 별도
   `git commit`/`git push`로 수행한다. 릴리스 태그/버전 파일은 두지 않는다.
 - `catalog/tools.toml`에 도구를 추가하면 다음 배포에 자동 반영된다.
-- `vars.services`에 서비스를 추가하면 Caddy 가상호스트가 자동으로 생긴다. dsh 컨테이너
-  안에서 도는 서비스는 `publishFromDsh = true`를 주면 호스트 루프백으로 포트가 열린다
-  (`vars.services.qs` 참고). 아래 "컨테이너 서비스를 tailnet 도메인으로 노출" 참고.
+- `vars.services`에 서비스를 추가하면 Tailscale Serve 엔드포인트가 자동으로 등록된다.
+  dsh 컨테이너 안에서 도는 서비스는 `publishFromDsh = true`를 주면 호스트 루프백으로
+  포트가 열린다(`vars.services.qs` 참고). 아래 "컨테이너 서비스를 tailnet 도메인으로
+  노출" 참고.
 - 시크릿 갱신은 mantle root에서 `just secrets-edit` → `just secrets-apply`.
   - root가 아니면 `sudo just ...` (레시피 내부에는 sudo가 없다).
   - sops는 `/root/.config/sops/age/keys.txt`(관리자 age 키)를 사용하고, `nix shell nixpkgs#sops`로 실행한다.
@@ -440,34 +437,35 @@ ssh njuyoung35@<tailnet-ip>     # 또는 mantle (MagicDNS)
 
 1. **컨테이너 → 호스트**: docker 포트 게시. `vars.services.<name>.publishFromDsh = true`면
    dsh 컨테이너가 `127.0.0.1:<port>`로 내보낸다(호스트 루프백에만, LAN 비노출).
-2. **호스트 → tailnet**: Caddy 가상호스트는 `vars.services`에서 자동 생성되고, 외부 HTTPS는
-   Tailscale Service가 담당한다. 서비스 정의·호스트 승인·ACL은 콘솔 수동 작업이다.
+2. **호스트 → tailnet**: `services.tailscale.serve`가 `svc:<subdomain>` → `tcp:443` →
+   `http://127.0.0.1:<port>` 엔드포인트를 **선언적으로** 등록한다. 서비스 정의·호스트
+   승인·ACL은 콘솔 수동 작업이다.
 
 > **바인딩 주의.** docker의 포트 게시는 컨테이너 IP로 DNAT한다. 컨테이너 안 프로세스가
 > `127.0.0.1:<port>`에만 바인딩하면 게시해도 호스트에서 `Connection refused`가 된다.
 > 반드시 `0.0.0.0:<port>`(또는 컨테이너 IP)에 바인딩한다.
 
-현재 구성된 `qs` 예시:
+현재 구성:
 
 | 무엇 | 값 |
 | --- | --- |
-| `vars.services.qs.port` | `18081` |
-| 컨테이너 게시 | `127.0.0.1:18081:18081` |
-| Caddy vhost | `http://qs.<tailnetDomain>` → `127.0.0.1:18081` |
-| Tailscale Service | `svc:qs` (tcp:443) |
-| 공개 이름 | `https://qs.<tailnetDomain>` |
+| `vars.services` | `dsh` 3080, `qs` 18081 |
+| 컨테이너 게시 | `127.0.0.1:3080:3080`, `127.0.0.1:18081:18081` |
+| Tailscale Serve | `svc:dsh` → `http://127.0.0.1:3080`, `svc:qs` → `http://127.0.0.1:18081` |
+| 공개 이름 | `https://dsh.<tailnetDomain>`, `https://qs.<tailnetDomain>` |
+
+새 서비스를 추가하는 순서:
+
+1. `vars.nix`의 `services`에 항목 추가(포트·서브도메인, 컨테이너 안이면 `publishFromDsh`).
+2. 재빌드. Serve 엔드포인트 등록은 자동이고, 포트 게시는 컨테이너 재생성이 필요하다.
+3. 콘솔에서 서비스 정의(`tcp:443`)와 호스트 승인.
+
+확인:
 
 ```bash
-# mantle에서 (콘솔에서 svc:qs 정의·호스트 승인 후)
-sudo tailscale serve --service=svc:qs --https=443 http://127.0.0.1:80
 sudo tailscale serve status
-
-# 호스트에서 1차 확인
 curl -fsS -o /dev/null -w 'qs:%{http_code}\n' http://127.0.0.1:18081/
 ```
-
-Tailscale Serve가 TLS를 끝내고 Caddy가 Host로 라우팅한다. Caddy를 건너뛰고
-`http://127.0.0.1:18081`로 바로 보내도 된다(홉 하나 감소, vhost 규칙 미적용).
 
 ### Tailscale SSH 접근 — 22번이 막힐 때
 
@@ -520,8 +518,8 @@ mantle에 `tag:server`가 없으면 `"dst"`를 `["mantle"]` 또는 `["*"]`로 �
 - 컨테이너 포트는 loopback에만 바인딩하고, 공인 인터페이스는 SSH 외 차단한다.
 - 이미지 태그는 `devtools-latest`(devtools 변형 추적). `latest`/`admin-*`는 금지 —
   `latest`는 devtools 레이어가 빠진 별도 변형이다(PROJECT.md 2026-12-05).
-- dsh 내장 Basic Auth는 쓰지 않는다. 접근 제어는 Tailscale ACL이 담당하고 Caddy는
-  loopback에서 라우팅만 한다.
+- dsh 내장 Basic Auth는 쓰지 않는다. 접근 제어는 Tailscale ACL이 담당한다. 각 서비스는
+  443에서 Tailscale Serve가 TLS를 끝내고 호스트 루프백 포트로만 넘긴다.
 - **Secure Boot는 꺼져 있어야 한다.** 켜야 하면 lanzaboote/서명 키 설계가 별도로 필요하다.
 
 ---

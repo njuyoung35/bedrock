@@ -23,7 +23,7 @@ sudo just secrets-verify
 
 ```bash
 systemctl --failed --no-legend
-systemctl status sops-install-secrets docker-dsh tailscaled caddy
+systemctl status sops-install-secrets docker-dsh tailscaled tailscale-serve
 ss -tlnp | grep -E ':(22|3080|80)\b'
 sudo tailscale status
 curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3080/

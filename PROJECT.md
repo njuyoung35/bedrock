@@ -133,10 +133,19 @@ root 스크립트는 **커밋 여부 확인 → `just check` → `nixos-rebuild 
 
 **컨테이너 서비스 노출(qs).** `vars.services`에 `qs`(port 18081, subdomain `qs`)를 추가했다.
 `publishFromDsh = true`인 항목은 dsh 컨테이너가 호스트 루프백으로 포트를 게시하고,
-Caddy 가상호스트는 기존 `mapAttrs'` 경로로 자동 생성된다. docker 포트 게시는 컨테이너 IP로
+Tailscale Serve 엔드포인트는 `vars.services`에서 자동 생성된다. docker 포트 게시는 컨테이너 IP로
 DNAT하므로, 컨테이너 안 프로세스가 `127.0.0.1`에만 바인딩하면 호스트에서 닿지 않는다.
 이 함정을 README와 container.md에 적었다. tailnet 노출(`svc:qs`)은 콘솔 서비스 정의·호스트
 승인과 `tailscale serve`가 필요해 수동이다.
+
+**Caddy 제거, Tailscale Serve 선언화.** 12-04의 결정 2(Caddy loopback HTTP + Tailscale
+Serve TLS)를 폐기했다. 서비스마다 Tailscale Service가 자기 443을 갖기 때문에 Host 기준
+라우팅을 위한 리버스 프록시 계층은 필요 없고, 홉과 실패 지점만 늘린다. `services.caddy`와
+vhost 생성 코드를 삭제하고 `vars.services`를 nixpkgs의 `services.tailscale.serve`로 직접
+매핑했다. 그 모듈은 JSON을 만들어 `tailscale serve set-config --all`로 적용하므로, 수동
+`tailscale serve --service=...` 명령이 사라지고 재부팅/재배포에서 설정이 유지된다.
+dsh와 qs 모두 `tcp:443 → http://127.0.0.1:<port>`로 선언된다. 서비스 정의·호스트 승인·ACL은
+콘솔 수동 작업 그대로다.
 
 **보안 모델 명시.** 컨테이너는 호스트를 직접 조작할 수 없지만, 저장소에 쓸 수 있는 주체는
 다음 재빌드에서 root를 얻는다. 격리는 즉시성과 실수 반경을 줄이는 것이지 권한을 없애는
@@ -255,32 +264,26 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
 1. **Nix 평가 시점의 SSoT 소비.** 도구 목록은 TOML을 `readFile`로 읽고, 호스트/서비스
    값은 `specialArgs.vars`로 넘긴다. Nix 모듈에 값을 복제하지 않는다. 대신 flake 소스에
    실제로 포함되도록 파일을 커밋해야 한다(특히 암호화된 시크릿).
-2. **Caddy는 loopback HTTP, TLS는 Tailscale Serve가 담당.** Caddy에 ts.net 인증서를
-   직접 발급하는 것은 불가능에 가깝다(공인 ACME 불가, 호스트 이름별 인증서 제약).
-   WireGuard가 전송 구간을 암호화하므로 내부 HTTP로 두고, 외부 HTTPS가 필요하면
-   Tailscale Services(`tailscale serve --service=svc:dsh --https=443`)가 TLS를 끝낸다.
-   Caddy는 `127.0.0.1:80`에만 bind해 tailnet의 Host 위조 우회를 막고, Tailscale Serve가
-   보내는 Host(`dsh.<tailnet>`)로 vhost를 매칭한다.
-3. **시크릿은 호스트 SSH 키에서 유도.** 별도 age 키를 복사하지 않아도 되지만, 첫 부팅
+2. **시크릿은 호스트 SSH 키에서 유도.** 별도 age 키를 복사하지 않아도 되지만, 첫 부팅
    전에는 호스트 키가 없어 sops 파일을 만들 수 없다. 그래서 "설치 → 호스트 키 확인 →
    sops 암호화/커밋 → 재배포"의 2단계 부트스트랩을 택했다. 암호화 파일이 없을 때는
    예시 파일로 평가만 통과시키고, 실제 파일이 생기면 `validateSopsFiles`(해시)와
    `sops:` 메타데이터 assertion이 켜진다. 대가: 첫 부팅에서 tailscale/dsh가 내려가
    있을 수 있고, 시크릿 변경 시에는 `restartUnits`로 관련 유닛을 재시작한다.
-4. **root도 같은 SSH 키, wheel은 NOPASSWD sudo.** `nixos-anywhere`와 `nixos-rebuild
+3. **root도 같은 SSH 키, wheel은 NOPASSWD sudo.** `nixos-anywhere`와 `nixos-rebuild
    --use-remote-sudo`를 마찰 없이 쓰기 위한 선택. 대신 SSH 키가 곧 root 권한이라는
    점을 README 보안 메모에 명시했다.
-5. **버전 관리는 이 문서 하나.** 도구/서비스가 늘 때마다 CHANGELOG 항목을 기계적으로
+4. **버전 관리는 이 문서 하나.** 도구/서비스가 늘 때마다 CHANGELOG 항목을 기계적으로
    쪼개는 대신, 큰 결정과 다음 방향을 여기에 누적한다.
-6. **입력 고정.** `flake.lock`을 커밋하고, 컨테이너 이미지는 버전 태그로 고정한다.
+5. **입력 고정.** `flake.lock`을 커밋하고, 컨테이너 이미지는 버전 태그로 고정한다.
    `latest`/`admin-*` 금지. (2026-12-05에 한해 완화: devtools 변형을 추적하는
    `devtools-latest`를 쓴다. `latest`는 devtools 레이어가 빠진 별도 변형이라 여전히
    금지 — 위 2026-12-05 항목 참고.)
-7. **공유 디스크는 파티션 단위로만 다룬다.** disko의 `disk` 타입을 파티션 경로에 적용하고,
+6. **공유 디스크는 파티션 단위로만 다룬다.** disko의 `disk` 타입을 파티션 경로에 적용하고,
    p5만 `destroy=true`, p3는 `destroy=false`(기존 vfat이라 `_create`도 skip)로 둔다.
    파티션 테이블·sda·p4·p6은 disko 설정에 등장하지 않는다. PARTUUID를 써서 포맷 후에도
    경로가 안정적이고, 디스크 serial을 공개 저장소에 남기지 않는다.
-8. **100M ESP에는 GRUB.** systemd-boot는 커널/initrd를 ESP에 넣어 68M 여유로는 롤백
+7. **100M ESP에는 GRUB.** systemd-boot는 커널/initrd를 ESP에 넣어 68M 여유로는 롤백
    세대가 빠듯하다. GRUB EFI만 ESP에 두고 커널은 ext4 `/boot`에 둔다. 대신 Secure Boot는
    꺼야 한다(서명 없음). 켜야 하면 lanzaboote/UKI를 별도 설계한다.
 
@@ -302,8 +305,8 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
 - Secure Boot가 켜져 있으면 GRUB가 부팅되지 않는다. BIOS에서 끄거나 lanzaboote가 필요하다.
 - Wi-Fi only 환경이라 설치·복구 모두 USB Ethernet/테더링/ISO 부팅을 전제로 한다.
   첫 부팅 Wi-Fi 프로필은 TTY `nmtui` 또는 NM keyfile 복사로 해결한다.
-- Caddy HTTPS는 Tailscale Services 의존. Tailscale 없이 LAN에서 HTTPS로 접근하는
-  경로는 아직 없다.
+- HTTPS는 Tailscale Services 의존. Tailscale 없이 LAN에서 HTTPS로 접근하는 경로는
+  아직 없다.
 - 관리자 계정에 콘솔 비밀번호가 없다(SSH 키 전용). 비상 접근 절차(물리 콘솔, 복구 키)는
   아직 문서화하지 않았다.
 - sing-box는 서비스 골격만 있다. 실제 campus↔home 우회 설정과 라우팅 정책은 미정.
@@ -335,7 +338,7 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
 3. **chezmoi/mise 투영** — `catalog/render.py`로 비-NixOS 머신에 같은 도구 집합 투영,
    dotfiles를 이 저장소로 흡수.
 4. **서비스 확장** — QuickSilver 등 추가 컨테이너, Beszel/Homepage 모니터링, 백업.
-5. **네트워크 승격** — Tailscale Services 자동화, Caddy TLS/인증 계층, ACL 정리.
+5. **네트워크 승격** — Tailscale Services 정의·호스트 승인 자동화, ACL 정리.
 
 ---
 
@@ -346,3 +349,4 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
   경로 제거 및 disko destroy 비활성화. 문서의 설치 상태 드리프트 정정. 실행 컨텍스트
   라우팅(AGENTS.md + host-context), 콘솔 백라이트/블랭킹, 뚜껑 닫기 무시, nix-ld.
   컨테이너→호스트 재빌드 게이트웨이(강제 명령 SSH, B안). 컨테이너 서비스(qs) 포트 게시.
+  Caddy 제거 및 Tailscale Serve 선언화(dsh/qs).

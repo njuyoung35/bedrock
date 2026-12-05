@@ -21,25 +21,23 @@
     # useRoutingFeatures = "both";
   };
 
-  # ── Caddy: vars.services → 가상호스트 자동 생성 ─────────────────────────
+  # ── Tailscale Serve: vars.services → svc:<subdomain> 엔드포인트 ─────────
   #
-  # 전송 구간은 Tailscale(WireGuard)이 암호화한다. Caddy는 loopback(127.0.0.1:80)만
-  # 담당하고, 외부 HTTPS가 필요하면 Tailscale Services로
-  # `tailscale serve --service=svc:dsh --https=443 http://127.0.0.1:80` 을 건다.
-  # (README "Tailscale Services" 절 참고. 이 경우 Caddy가 보는 Host는
-  #  dsh.<tailnet> 이고 아래 virtualHost와 그대로 매칭된다.)
-  services.caddy = {
+  # `vars.services`의 각 항목이 tailnet의 https://<subdomain>.<tailnetDomain> 로
+  # 노출된다. TLS는 tailscaled가 443에서 종료하고, 평문 HTTP를 127.0.0.1:<port>로
+  # 넘긴다. 별도 리버스 프록시 계층은 두지 않는다(2026-12-05에 Caddy 제거).
+  #
+  # 이 설정은 선언적이다. services.tailscale.serve가 JSON을 만들어
+  # `tailscale serve set-config --all`로 적용하므로, 수동 `tailscale serve` 명령이나
+  # 설정 유실 문제가 없다. 다만 서비스 정의·호스트 승인·ACL은 여전히 Tailscale
+  # 콘솔 수동 작업이다(README "Tailscale Services" 절 참고).
+  services.tailscale.serve = {
     enable = true;
-
-    virtualHosts = lib.mapAttrs' (
-      name: svc:
-      lib.nameValuePair "http://${svc.subdomain}.${vars.tailnetDomain}" {
-        # Caddy는 loopback에만 바인딩한다. tailnet 노출은 Tailscale Serve(443→127.0.0.1:80)가
-        # 담당하므로, tailnet 구성원이 Host 헤더를 위조해 서비스 ACL을 우회할 수 없다.
-        listenAddresses = [ "127.0.0.1" ];
-        extraConfig = ''
-          reverse_proxy 127.0.0.1:${toString svc.port}
-        '';
+    services = lib.mapAttrs' (
+      _name: svc:
+      lib.nameValuePair svc.subdomain {
+        # 대상은 반드시 127.0.0.1: host loopback에만 게시된 포트로 보낸다.
+        endpoints."tcp:443" = "http://127.0.0.1:${toString svc.port}";
       }
     ) vars.services;
   };
