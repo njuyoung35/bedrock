@@ -26,6 +26,28 @@ Wi-Fi only)을 NixOS 홈서버로 전환하고, Tailscale 위에서 dsh를 구�
 
 ## 연대기
 
+### 2026-12-05 — dsh 이미지 태그: `devtools-latest`
+
+**배경.** 이미지를 `devtools-0.2.2-rc.5`로 고정해 두었는데, "`latest`로 바꾸자"는 요청이
+있었다. 레지스트리를 확인해 보니 `latest`는 더 새 버전이 아니라 **devtools가 빠진 별도
+변형**이었다. 두 태그 모두 DSH `0.2.2-rc.5`이고, `latest`에는 devtools 레이어
+(python3·vim·tmux·htop·pnpm·uv·build-essential 등)가 없다. `latest`로 바꾸면 지금
+컨테이너에서 쓰는 도구가 사라진다.
+
+**결정.** devtools 변형을 따라가되 버전은 고정하지 않는 `devtools-latest`를 쓴다.
+현재 `devtools-latest`는 `devtools-0.2.2-rc.5`와 같은 manifest digest를 가리키므로
+지금 재빌드해도 이미지 내용은 같고, 다음 devtools 빌드부터 새 버전을 받을 수 있다.
+재현성을 최우선으로 되돌리려면 `devtools-<version>`으로 고정하면 된다.
+
+**주의.** floating 태그는 `nixos-rebuild`만으로 새 digest를 받지 않는다. 로컬에 같은
+태그의 이미지가 있으면 Docker가 그 이미지를 재사용한다. 새 빌드를 적용할 때는 먼저
+`sudo docker pull ghcr.io/smanx/deepseek-harness:devtools-latest` 후 재빌드/재시작한다.
+
+**데이터 호환.** 이미지의 DSH 홈과 workspace 경로는 그대로다. 기존 볼륨 매핑
+`/var/lib/dsh/data:/root/.dsh`, `/var/lib/dsh/workspace:/workspace`,
+`/var/lib/dsh/keys/bedrock-apply:/root/.bedrock-apply:ro`를 유지한다. 이미지 교체만으로
+세션·프로필·체크아웃이 바뀌지 않는다.
+
 ### 2026-12-05 — bedrock 공유 workspace 운영 경로
 
 **구현 변경.** 기존 dsh workspace 볼륨 안에 bedrock 체크아웃을 두기로 했다. 호스트는

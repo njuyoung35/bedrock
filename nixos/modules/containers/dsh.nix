@@ -19,8 +19,10 @@ in
       backend = "docker";
 
       containers.dsh = {
-        # 버전 고정. latest / admin-* 태그 금지.
-        image = "ghcr.io/smanx/deepseek-harness:devtools-0.2.2-rc.5";
+        # devtools 변형을 따라가는 floating 태그.
+        # `latest`는 더 새 버전이 아니라 devtools가 빠진 별도 변형이다(2026-12-05 확인).
+        # 재현성을 최우선으로 하려면 `devtools-<version>` 태그로 고정한다.
+        image = "ghcr.io/smanx/deepseek-harness:devtools-latest";
 
         # 호스트 루프백에만 바인딩. 외부 노출은 Caddy/Tailscale이 담당한다.
         ports = [ "127.0.0.1:${toString svc.port}:3080" ];

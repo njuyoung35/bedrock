@@ -27,7 +27,7 @@ Windows·데이터와 디스크를 공유한다. 그래서 **파티션 보존 �
 | 설치 | **USB NixOS ISO 수동 설치 완료** (2026-12-04, p5를 `mkfs.ext4 -F`로 명시 포맷). 재설치는 §3.4 |
 | 네트워크 | NetworkManager(Wi-Fi), Tailscale, Caddy(loopback), Tailscale Serve/Services |
 | 시크릿 | sops-nix, 호스트 SSH Ed25519 키에서 age 키 유도 |
-| 컨테이너 | Docker + `ghcr.io/smanx/deepseek-harness:devtools-0.2.2-rc.5` |
+| 컨테이너 | Docker + `ghcr.io/smanx/deepseek-harness:devtools-latest` (devtools 변형 추적) |
 
 ### 디스크 지도 (절대 지우면 안 되는 것 포함)
 
