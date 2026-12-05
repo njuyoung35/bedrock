@@ -30,6 +30,8 @@ curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3080/
 ```
 
 `just secrets-verify`가 위 중 핵심을 묶어서 확인한다. HTTP는 4xx/5xx에서 실패한다.
+재빌드 직후에는 entrypoint가 `dsh web` 준비를 마칠 때까지 3080을 열지 않으므로,
+단발 `curl` 대신 `bash scripts/dsh-wait.sh`(또는 `just dsh-wait`)로 최대 180초 기다린다.
 
 ## 전원/콘솔 (2026-12-05 추가)
 

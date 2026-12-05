@@ -26,6 +26,20 @@ Wi-Fi only)을 NixOS 홈서버로 전환하고, Tailscale 위에서 dsh를 구�
 
 ## 연대기
 
+### 2026-12-05 — dsh 재빌드 직후 HTTP 검증 경합
+
+**증상.** `sudo just rebuild` 후 `sudo just secrets-verify`가
+`curl: (56) Recv failure: Connection reset by peer`, `dsh:000`으로 실패했다.
+`docker ps`에는 컨테이너가 Up으로 보였지만 생성된 지 1초도 안 된 상태였다.
+
+**원인.** 이미지 entrypoint는 `dsh web`이 준비된 뒤에야 프록시(3080)를 연다.
+`docker-dsh.service`는 컨테이너 프로세스가 시작되면 active가 되므로, 단발 curl은
+프록시 포트가 열리기 전에 요청하고 reset을 받는다. 이미지/데이터 문제가 아니다.
+
+**수정.** `scripts/dsh-wait.sh`가 2xx/3xx가 나올 때까지 최대 180초 재시도한다.
+`just secrets-verify`와 `just dsh-wait`가 이 스크립트를 쓴다. 실패하면 마지막 HTTP
+코드와 `docker logs --tail=100 dsh` 확인 안내를 출력한다.
+
 ### 2026-12-05 — dsh 이미지 태그: `devtools-latest`
 
 **배경.** 이미지를 `devtools-0.2.2-rc.5`로 고정해 두었는데, "`latest`로 바꾸자"는 요청이

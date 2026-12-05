@@ -112,7 +112,11 @@ secrets-verify: host-ready
     test -s /run/secrets/singbox_config && echo "singbox_config OK"
     systemctl is-active docker-dsh
     docker ps
-    curl --fail --silent --show-error --max-time 10 --output /dev/null --write-out 'dsh:%{http_code}\n' http://127.0.0.1:3080/
+    bash "{{repo}}/scripts/dsh-wait.sh"
+
+# dsh 컨테이너가 HTTP를 받을 준비가 될 때까지 기다린다.
+dsh-wait:
+    bash "{{repo}}/scripts/dsh-wait.sh"
 
 # 수정 후 한 번에: check → commit → deploy → verify
 secrets-apply msg="chore: update mantle secrets":
