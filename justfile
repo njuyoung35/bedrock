@@ -33,6 +33,14 @@ build-installer:
 test-installer:
     python3 "{{repo}}/tests/test_installer.py"
 
+# L1/L2 인벤토리, mise 목록, apt 매핑, 패키지 캐시의 일치를 검증한다.
+check-catalog:
+    python3 "{{repo}}/scripts/catalog.py" check
+
+# 캐시 편집기의 줄 보존·검증 동작을 시험한다.
+test-catalog:
+    python3 "{{repo}}/tests/test_catalog.py"
+
 # 비 NixOS 호스트/컨테이너 패키지 계획을 출력한다(catalog/packages.toml).
 provision:
     bash "{{repo}}/scripts/provision.sh"

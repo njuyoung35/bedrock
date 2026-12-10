@@ -57,12 +57,14 @@ Gum이 이미 있고 터미널에서 쓸 수 있으면 다중 선택과 최종 �
 
 ## 배포와 원본 관리
 
-공개 GitHub Release는 **아직 발행하지 않았다**. 발행 시에는 버전 고정 주소의 같은 산출물 하나를
-사용한다. 미리보기·대화형은 `curl -fsSL "$BEDROCK_URL" | sh`, 플래그는 `sh -s --` 뒤에 전달한다.
+`v*` 태그를 푸시하면 [release 워크플로](../.github/workflows/release.yml)가 테스트를 통과시킨
+산출물과 `SHA256SUMS`를 발행하고, 발행된 URL을 `curl`로 다시 받아 `--version`까지 확인한다.
+미리보기·대화형은 `curl -fsSL "$BEDROCK_URL" | sh`, 플래그는 `sh -s --` 뒤에 전달한다.
 자동화에서는 파일 다운로드 성공과 신뢰하는 릴리스 체크섬을 확인한 뒤 `sh bedrock.sh …`를 실행하는
 편이 좋다. 출력의 `build`는 선택을 재현할 때 비교할 식별자이고 `replay`는 동일 계획의 인자다.
 
-- [개인 mise 선언](../home/chezmoi/dot_config/mise/config.toml)의 도구 ID를 검증하고,
+- [L2 도구 인벤토리](../catalog/tools.toml)의 `[l2]`와 [mise 선언](../home/chezmoi/dot_config/mise/config.toml)의
+  `[tools]`가 일치하는지 검증하고,
   [apt 매핑](../toolchains/apt.toml)의 검증된 부분만 굽는다. 런타임에 변환 API를 조회하지 않는다.
 - [컨테이너 Bash 원본](../home/container/bashrc)은 Chezmoi 홈 적용 범위 밖에 있다.
   [공용 alias 원본](../home/chezmoi/dot_config/shell/aliases.sh)을 빌드에 포함하므로 설치 시에는
@@ -70,3 +72,6 @@ Gum이 이미 있고 터미널에서 쓸 수 있으면 다중 선택과 최종 �
 - [생성기](../scripts/bake.py)와 [설치기 원본](../scripts/installer/)을 편집한다.
   `_generated/`는 커밋하지 않는다. 테스트는 `python3 tests/test_installer.py`
   (또는 `just test-installer`)로 실행한다. apt와 홈에 대한 변경은 격리된 테스트에서 확인한다.
+- 카탈로그 일치는 `python3 scripts/catalog.py check`(또는 `just check-catalog`)로 확인한다.
+  [패키지 이름 캐시](../catalog/packages.toml)는 `scripts/catalog.py set`으로 한 키씩 갱신하고
+  커밋 전에 diff를 검토한다. 이 검사는 [CI](../.github/workflows/ci.yml)에서도 실행된다.

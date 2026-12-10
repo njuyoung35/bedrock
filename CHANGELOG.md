@@ -8,6 +8,21 @@
 
 ## 연대기
 
+### 2026-12-10 — 도구 카탈로그 계층화와 릴리스 파이프라인
+
+**배경.** `catalog/tools.toml`에 L1의 `nix` 속성만 있어 L1/L2 도구를 한눈에 볼 수 없었다.
+`catalog/packages.toml`은 기계가 갱신할 수 있는지, 사람이 고칠 수 있는지 불명확했다.
+
+**결정.** `tools.toml`을 `[l1]`(Nix baseline)과 `[l2]`(mise 인벤토리)로 나눈다. `[l2]`는
+mise `[tools]`와 키가 같아야 하며 `scripts/catalog.py check`가 이를 강제한다. 버전의 실행
+기준은 mise 설정에 둔다. `packages.toml`은 사람이 검토하는 배포판 이름 캐시로 선언하고,
+`scripts/catalog.py set`이 요청한 키 하나만 주석을 보존해 갱신한다. 런타임에는 Repology를
+조회하지 않는다.
+
+**릴리스.** GitHub Actions `ci`가 카탈로그·설치기 테스트·셸 문법·`curl | sh` 실행을 확인한다.
+`v*` 태그를 푸시하면 `release`가 같은 테스트를 다시 통과시킨 뒤 `bedrock.sh`와 `SHA256SUMS`를
+발행하고, 발행된 URL을 다시 `curl`로 받아 검증한다. README 상단에 `curl` 사용법을 둔다.
+
 ### 2026-12-10 — 연대기를 CHANGELOG.md로 분리
 
 **배경.** 날짜별 결정이 PROJECT.md에 쌓이면서 현재 상태·운영 원칙·다음 마일스톤을 찾기
@@ -432,3 +447,4 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
 - 2026-12-10 — 루트 안내를 사용 목적별로 개편하고 mantle 설치·운영 절차를 별도 가이드로 분리.
 - 2026-12-10 — Debian 12 컨테이너용 단일 POSIX 설치기와 대화형/무인 공통 계획 도입.
 - 2026-12-10 — 연대기를 CHANGELOG.md로 분리하고 PROJECT.md를 현재 상태·원칙·마일스톤으로 축소.
+- 2026-12-10 — 도구 인벤토리 L1/L2 계층화, 패키지 캐시 편집기, CI·릴리스·curl 배포 경로 추가.

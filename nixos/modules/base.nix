@@ -5,13 +5,13 @@
   ...
 }:
 let
-  # [SSoT] catalog/tools.toml 을 그대로 소비한다. 모듈에 패키지 이름을 다시 쓰지 않는다.
-  # 이 파일은 L1(호스트 baseline)만 담는다. 개발 도구는 L2(mise)에 있다.
+  # [SSoT] catalog/tools.toml 의 [l1](호스트 baseline)을 그대로 소비한다.
+  # 모듈에 패키지 이름을 다시 쓰지 않는다. [l2]는 mise가 공급한다.
   # 순수 평가(pure eval)에서도 읽히도록 flake 소스에 포함(커밋)된 파일이어야 한다.
   catalog = builtins.fromTOML (builtins.readFile ../../catalog/tools.toml);
 
   catalogPackages = lib.mapAttrsToList (_name: tool: pkgs.${tool.nix}) (
-    lib.filterAttrs (_name: tool: tool ? nix) catalog
+    lib.filterAttrs (_name: tool: tool ? nix) catalog.l1
   );
 in
 {

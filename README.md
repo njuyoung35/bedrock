@@ -4,6 +4,22 @@
 같은 호스트를 다시 구성하거나, 다른 호스트·임시 컨테이너에서 필요한 작업 환경만 가져오는
 것이 목표다. **mantle은 bedrock으로 운영하는 첫 NixOS 호스트이지, 저장소 전체의 범위는 아니다.**
 
+## 한 줄로 시작
+
+Debian 12 컨테이너에서는 릴리스된 설치기를 `curl`로 바로 실행한다. 터미널에서 인자 없이
+실행하면 도구와 Bash 설정을 묻고, 자동화에서는 플래그를 `sh -s --` 뒤에 넘긴다.
+
+```sh
+curl -fsSL https://github.com/njuyoung35/bedrock/releases/latest/download/bedrock.sh | sh
+
+curl -fsSL https://github.com/njuyoung35/bedrock/releases/latest/download/bedrock.sh \
+  | sh -s -- --profile container --tools ripgrep,fd,bat --bashrc keep --plan
+```
+
+`latest`는 움직이는 주소다. 재현이 필요하면 릴리스 태그를 고정하고 `SHA256SUMS`를 확인한다.
+릴리스 태그를 푸시하면 [release 워크플로](.github/workflows/release.yml)가 같은 산출물과
+체크섬을 발행한다. 아직 릴리스가 없다면 [로컬에서 빌드](docs/installer.md#로컬-빌드와-사용)한다.
+
 ## 목적별 시작점
 
 | 하고 싶은 일 | 현재 경로 |
@@ -40,13 +56,15 @@ bash scripts/provision.sh --apply        # base 패키지 설치
 `--all`은 dev 패키지를 포함하고, `--with-mise`는 mise·Chezmoi 설치를 추가한다. 목록에는
 `apt-get install` 등 패키지 매니저가 받는 설치 이름을 기록한다. Repology를 실행 중에 조회하지 않는 이유는
 [패키지 매핑 결정](CHANGELOG.md#2026-12-06--호스트-프로비저닝-nix-라우터를-접고-선언적-열거로)에 기록했다.
-NixOS 호스트의 운영용 도구는 별도 [baseline](catalog/tools.toml)에서 관리한다.
+목록은 사람이 검토하는 캐시이며, 기계는 `python3 scripts/catalog.py set`으로 한 항목씩
+갱신한다. L1·L2 도구 인벤토리는 [catalog/tools.toml](catalog/tools.toml)에 있다.
 
 ## 저장소 운영
 
 ```bash
 bash scripts/host-context.sh  # guide= 가 가리키는 문서부터 확인
 just --list                   # just가 설치된 개발 환경에서 사용 가능한 작업 확인
+just check-catalog            # 도구 인벤토리와 mise·apt 매핑 일치 검증
 ```
 
 [justfile](justfile)은 저장소 작업의 진입점이다. 현재 `just check`는 Nix flake 검사이며,
@@ -58,4 +76,5 @@ just --list                   # just가 설치된 개발 환경에서 사용 가
 
 - **팀 프로젝트:** 개인 설정을 빼고 도구 선언과 작업 진입점만 배치해, 이후 팀 저장소가 소유하는 번들.
 
-[Debian 컨테이너 설치기](docs/installer.md)는 로컬 빌드를 지원하며, 공개 릴리스는 아직 발행하지 않았다.
+[Debian 컨테이너 설치기](docs/installer.md)는 로컬 빌드와 `v*` 태그 릴리스 경로를 모두 지원한다.
+첫 릴리스는 아직 태그를 푸시하지 않아 발행 전이다.

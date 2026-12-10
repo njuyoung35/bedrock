@@ -294,7 +294,7 @@ class InstallerTests(unittest.TestCase):
         root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="bedrock-rebake-")))
         # The default path is rooted at bake.py, so copy its build inputs to
         # avoid writing any generated files to the real checkout.
-        for relative in ("home", "toolchains", "scripts/installer"):
+        for relative in ("catalog", "home", "toolchains", "scripts/installer"):
             shutil.copytree(REPO / relative, root / relative)
         shutil.copyfile(REPO / "scripts/bake.py", root / "scripts/bake.py")
         output = root / "_generated/release/bedrock.sh"
