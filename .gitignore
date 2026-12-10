@@ -7,6 +7,10 @@ result-*
 # 로컬 Bake 산출물 (공개 스크립트는 Git에 커밋하지 않음)
 /_generated/
 
+# Python
+__pycache__/
+*.py[cod]
+
 # 편집기/OS
 .DS_Store
 *.swp

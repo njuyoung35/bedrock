@@ -14,11 +14,12 @@ import sys
 import tempfile
 import tomllib
 
+from render_aliases import TARGET as ALIASES, render as render_aliases
+
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "catalog/tools.toml"
 PACKAGES = ROOT / "catalog/_packages.toml"
 MISE = ROOT / "home/chezmoi/dot_config/mise/config.toml"
-APT = ROOT / "toolchains/apt.toml"
 
 DISTROS = ("apt", "pacman", "apk", "dnf", "brew")
 NAME = re.compile(r"[a-z0-9][a-z0-9+.-]*")
@@ -79,22 +80,38 @@ def validate_tools() -> tuple[dict, dict]:
         raise CatalogError("catalog/tools.toml: a tool cannot be in both layers")
 
     for tool, entry in l1.items():
-        where = f"catalog/tools.toml [l1.{tool}]"
+        where = f"catalog/tools.toml [l1] {tool}"
         if not NAME.fullmatch(tool) or not isinstance(entry, dict):
             raise CatalogError(f"{where}: invalid entry")
-        if entry.keys() - {"nix", "note"}:
-            raise CatalogError(f"{where}: only nix and note are supported")
+        if entry.keys() - {"nix", "note", "config"}:
+            raise CatalogError(f"{where}: only nix, note and config are supported")
         if not isinstance(entry.get("nix"), str) or not NIX.fullmatch(entry["nix"]):
             raise CatalogError(f"{where}: nix must be a nixpkgs attribute name")
+        config = entry.get("config")
+        if config is not None and (not isinstance(config, str) or config.startswith("/")
+                                   or ".." in config.split("/")):
+            raise CatalogError(f"{where}: config must be a relative home/chezmoi path")
 
     for tool, entry in l2.items():
-        where = f"catalog/tools.toml [l2.{tool}]"
+        where = f"catalog/tools.toml [l2] {tool}"
         if not NAME.fullmatch(tool) or not isinstance(entry, dict):
             raise CatalogError(f"{where}: invalid entry")
-        if entry.keys() - {"mise", "note"}:
-            raise CatalogError(f"{where}: only mise and note are supported")
+        if entry.keys() - {"mise", "note", "exec", "aliases"}:
+            raise CatalogError(f"{where}: only mise, note, exec and aliases are supported")
         if entry.get("mise") != tool:
             raise CatalogError(f"{where}: mise must equal the tool id")
+        if "exec" in entry and (not isinstance(entry["exec"], str)
+                               or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.+-]*", entry["exec"])):
+            raise CatalogError(f"{where}: exec must be an executable name")
+
+    try:
+        expected_aliases = render_aliases(l2)
+    except (OSError, ValueError, tomllib.TOMLDecodeError) as exc:
+        raise CatalogError(f"catalog/tools.toml aliases: {exc}") from exc
+    actual_aliases = ALIASES.read_text(encoding="utf-8") if ALIASES.exists() else ""
+    if actual_aliases != expected_aliases:
+        raise CatalogError("home/chezmoi/dot_config/shell/aliases.sh is stale; "
+                           "run scripts/render_aliases.py")
 
     mise = load(MISE).get("tools")
     if not isinstance(mise, dict) or not mise:
@@ -107,18 +124,13 @@ def validate_tools() -> tuple[dict, dict]:
             f" (tools.toml only: {only_tools}; mise only: {only_mise})"
         )
 
-    apt = load(APT).get("tools")
-    if not isinstance(apt, dict) or not apt:
-        raise CatalogError("toolchains/apt.toml: [tools] table required")
-    if undeclared := apt.keys() - set(l2):
-        raise CatalogError(f"apt mapping has undeclared tools: {', '.join(sorted(undeclared))}")
-    for tool, entry in apt.items():
-        if not isinstance(entry, dict) or entry.keys() != {"package", "executable"}:
-            raise CatalogError(f"toolchains/apt.toml [{tool}]: needs package and executable")
-        if not PACKAGE.fullmatch(entry["package"]):
-            raise CatalogError(f"toolchains/apt.toml [{tool}]: invalid package")
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.+-]*", entry["executable"]):
-            raise CatalogError(f"toolchains/apt.toml [{tool}]: invalid executable")
+    cache = validate_packages()
+    for tool in l2:
+        mapping = cache.get(tool)
+        if not isinstance(mapping, dict) or not any(key in mapping for key in DISTROS):
+            raise CatalogError(
+                f"catalog/_packages.toml [{tool}]: at least one package manager is required"
+            )
     return l1, l2
 
 

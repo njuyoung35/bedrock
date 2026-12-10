@@ -14,8 +14,11 @@ select_ui() {
 choose_tools() (
   printf '\n설치할 도구를 고르세요.\n' >&4
   number=0
-  while IFS=' ' read -r menu_id menu_package menu_executable; do
+  menu_ids=
+  while IFS='	' read -r menu_id menu_pm menu_package menu_executable; do
+    [ "$menu_pm" = "$pm" ] || continue
     number=$((number + 1))
+    menu_ids="$menu_ids $menu_id"
     printf '  %s) %s → %s (실행: %s)\n' "$number" "$menu_id" "$menu_package" "$menu_executable" >&4
   done <<EOF_MENU_TABLE
 $tool_table
@@ -23,7 +26,7 @@ EOF_MENU_TABLE
 
   if [ "$use_gum" = yes ]; then
     unset GUM_CHOOSE_OUTPUT_DELIMITER GUM_CHOOSE_SELECTED GUM_CHOOSE_TIMEOUT
-    selected=$(gum choose --no-limit --header '설치할 도구 (Tab: 선택)' -- $tool_ids <&3 2>&4) || return "$?"
+    selected=$(gum choose --no-limit --header '설치할 도구 (Tab: 선택)' -- $menu_ids <&3 2>&4) || return "$?"
     [ -n "$selected" ] || return 1
     printf '%s' "$selected" | tr '\n' ','
     return 0
@@ -44,7 +47,7 @@ EOF_MENU_TABLE
     for choice do
       number=0
       found=no
-      for menu_id in $tool_ids; do
+      for menu_id in $menu_ids; do
         number=$((number + 1))
         if [ "$choice" = "$number" ]; then
           selected=${selected:+$selected,}$menu_id
@@ -95,7 +98,7 @@ confirm_apply() (
 )
 
 wizard() {
-  [ -z "$apt_block" ] || die "$apt_block"
+  [ -z "$pm_block" ] || die "$pm_block"
   select_ui
   fixed_tools=$tools_input
   fixed_bashrc=$bashrc_mode

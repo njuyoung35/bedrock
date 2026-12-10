@@ -35,10 +35,10 @@ bash scripts/host-context.sh
 | 도구 인벤토리 | [catalog/tools.toml](catalog/tools.toml) | `[l1]` baseline + `[l2]` mise 목록. `scripts/catalog.py check`가 일치를 강제 |
 | 패키지 이름 캐시 | [catalog/_packages.toml](catalog/_packages.toml) | 기계가 생성·갱신하는 캐시(`_` 접두사). 사람은 diff만 검토하고 `scripts/catalog.py set`으로 고친다 |
 | L2 프로필 | [home/chezmoi/](home/chezmoi/) | chezmoi dotfiles + mise 도구. Nix 밖 계층 |
-| apt 기반 설치기 | [docs/installer.md](docs/installer.md) | `just build-installer` → `_generated/` 산출물. 대상은 apt 기반 Linux |
+| 패키지 설치기 | [docs/installer.md](docs/installer.md) | `just build-installer` → `_generated/` 산출물. apt 검증, 다른 PM은 경고와 함께 시도 |
 | 모듈 | [nixos/modules/](nixos/modules/) | base / networking / sops / power / remote-dev / apply-gateway / user-env / containers |
 | 제어면 | [justfile](justfile) | 호스트 전용 레시피는 `host-ready` 가드가 있다 |
-| 스크립트 | [scripts/](scripts/) | `host-context.sh`(컨텍스트 판정), `host-apply.sh`(재빌드 게이트), `user-env.sh`(L2 적용), `provision.sh`(비 NixOS 호스트/컨테이너 패키지), `catalog.py`(카탈로그 검증·캐시 편집), `bake.py`(설치기 빌드) |
+| 스크립트 | [scripts/](scripts/) | `host-context.sh`(컨텍스트 판정), `host-apply.sh`(재빌드 게이트), `user-env.sh`(L2 적용), `provision.sh`(비 NixOS 호스트/컨테이너 패키지), `catalog.py`(카탈로그 검증·캐시 편집), `render_aliases.py`(alias 생성), `seed_home.py`(Chezmoi 시드), `bake.py`(설치기 빌드) |
 | 컨텍스트 문서 | [docs/contexts/](docs/contexts/) | 이 파일이 라우팅하는 대상 |
 | 현재 상태 | [PROJECT.md](PROJECT.md) | 범위, 운영 원칙, 다음 마일스톤 |
 | 변경 기록 | [CHANGELOG.md](CHANGELOG.md) | 날짜별 결정과 변경. 오래된 항목은 지우지 않는다 |
@@ -53,7 +53,7 @@ bash scripts/host-context.sh
    `catalog/tools.toml`의 `[l1]`, L2 도구의 이름은 같은 파일의 `[l2]`, L2 버전은
    `home/chezmoi/dot_config/mise/config.toml`에만 쓴다. `[l2]`와 mise 목록의 일치는
    `scripts/catalog.py check`가 강제한다. 층을 섞지 않는다 — 개발 도구를 L1(systemPackages)으로
-   되돌리지 않는다. apt 기반 설치기용 `toolchains/apt.toml`은 설치 이름 매핑만 담고, `_generated/`는
+   되돌리지 않는다. 패키지 설치기용 패키지 이름은 `catalog/_packages.toml` 캐시에만 담고, `_generated/`는
    추적하지 않는다.
 2. **평문 시크릿을 커밋하지 않는다.** `secrets/mantle.yaml`은 sops 암호문만. 복호화
    산출물(`*.dec.yaml`, `*.plain.yaml`, 키 파일)은 `.gitignore` 대상이다.

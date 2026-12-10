@@ -127,7 +127,7 @@ elif command == "gum" and args in (["choose", "--help"], ["confirm", "--help"]):
 elif command == "gum" and args[:1] == ["choose"]:
     options = args[args.index("--") + 1:] if "--" in args else args[1:]
     print("fake Gum chooser", file=sys.stderr)
-    if options == ["ripgrep", "fd", "bat"]:
+    if options == ["ripgrep", "fd", "bat", "fzf", "eza", "dust", "zoxide"]:
         print("bat\nfd\nripgrep")  # Order of selections need not be canonical.
     elif options == ["keep", "create", "block", "replace"]:
         print("create")
@@ -136,6 +136,10 @@ elif command == "gum" and args[:1] == ["choose"]:
 elif command == "gum" and args[:1] == ["confirm"]:
     print("fake Gum confirmation")
     sys.exit(0 if sys.stdin.read(1) == "y" else 1)
+elif command == "pacman" and args[:2] == ["-Q", "--"]:
+    sys.exit(1)
+elif command == "pacman":
+    sys.exit(0)
 else:
     fail("unexpected invocation")
 '''
@@ -206,6 +210,10 @@ class InstallerFixture:
 
     def enable_gum(self):
         (self.bin / "gum").symlink_to(self.wrapper)
+
+    def enable_command(self, *names):
+        for name in names:
+            (self.bin / name).symlink_to(self.wrapper)
 
     def calls(self, *names):
         calls = [tuple(json.loads(line)) for line in self.log.read_text().splitlines()]
@@ -281,7 +289,7 @@ class InstallerTests(unittest.TestCase):
                     present="", action="keep"):
         self.assert_success(result)
         lines = result.stdout.decode().splitlines()
-        for key, value in {"tools": tools, "apt.install": install, "apt.present": present,
+        for key, value in {"tools": tools, "packages.install": install, "packages.present": present,
                            "bashrc.action": action}.items():
             self.assertEqual([line for line in lines if line.startswith(key + "=")],
                              [f"{key}={value}"], diagnostics(result))
@@ -294,9 +302,10 @@ class InstallerTests(unittest.TestCase):
         root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="bedrock-rebake-")))
         # The default path is rooted at bake.py, so copy its build inputs to
         # avoid writing any generated files to the real checkout.
-        for relative in ("catalog", "home", "toolchains", "scripts/installer"):
+        for relative in ("catalog", "home", "scripts/installer"):
             shutil.copytree(REPO / relative, root / relative)
         shutil.copyfile(REPO / "scripts/bake.py", root / "scripts/bake.py")
+        shutil.copyfile(REPO / "scripts/render_aliases.py", root / "scripts/render_aliases.py")
         output = root / "_generated/release/bedrock.sh"
         self.assertTrue(self.artifact)
         self.assertEqual(self.bake(output, default_root=root), self.artifact)
@@ -600,12 +609,23 @@ class InstallerTests(unittest.TestCase):
                 installs = [call for call in fixture.calls("apt-get") if "install" in call]
                 self.assertEqual(len(installs), 3)
 
+    def test_untested_provider_prints_warning(self):
+        fixture = self.fixture()
+        fixture.enable_command("pacman")
+        result = fixture.run("--profile", "container", "--provider", "pacman",
+                             "--tools", "ripgrep,fd,bat", "--plan")
+        self.assert_success(result)
+        lines = result.stdout.decode().splitlines()
+        self.assertIn("manager=pacman", lines)
+        self.assertIn("packages.install=ripgrep fd bat", lines)
+        self.assertTrue(any(line.startswith("warning=") and "pacman" in line for line in lines))
+
     def test_plan_marks_packages_missing_from_the_apt_index(self):
         fixture = self.fixture()
         fixture.configure(unavailable_before=["bat"])
         result = fixture.run(*CONTEXT, *TOOLS, "--plan")
         self.assert_plan(result, install="ripgrep fd-find bat")
-        self.assertIn(b"apt.unavailable=bat", result.stdout)
+        self.assertIn(b"packages.unavailable=bat", result.stdout)
 
     def test_alternate_os_release_and_container_markers(self):
         fixture = self.fixture()

@@ -8,6 +8,18 @@
 
 ## 연대기
 
+### 2026-12-10 — tools.toml 계층화, alias 생성, Neovim 시드, 다중 패키지 매니저
+
+**배경.** `[l1.git]`처럼 항목마다 접두사를 붙이는 형식이 반복적이었다. alias와 Neovim 설정이
+`tools.toml` 밖에 흩어져 있었고, 설치기는 apt 코드만 가지고 있었다.
+
+**결정.** `catalog/tools.toml`을 `[l1]`·`[l2]` 테이블로 묶는다. L2의 `aliases`·`exec` 필드가
+공용 alias의 SSoT가 되고, `scripts/render_aliases.py`가 `aliases.sh`를 생성한다. 패키지 이름은
+`catalog/_packages.toml` 캐시에서 매니저별로 파생하며, `toolchains/apt.toml`은 없앴다. apt
+경로는 테스트하고, pacman·apk·dnf·brew는 코드만 두되 실행 시 미검증 경고를 출력한다.
+Neovim은 `[l1.neovim].config`가 Chezmoi 소스 경로를 가리키고, `seed_home.py`가 정적 설정을
+컨테이너 홈으로 복사한다. 계획 필드는 `packages.install/present/unavailable`로 일반화했다.
+
 ### 2026-12-10 — apt 기반으로 설치 범위를 넓히고 도구 실패를 격리
 
 **배경.** 설치기가 Debian 12만 허용해서 Ubuntu 22.04.5 LTS 같은 apt 환경에서도 실행되지
@@ -488,3 +500,4 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
 - 2026-12-10 — 기계 소유 패키지 캐시를 `catalog/_packages.toml`로 이름 변경.
 - 2026-12-10 — `.bashrc` 관리 블록 마커와 `--bashrc block` 추가로 재실행 시 사용자 설정 보존.
 - 2026-12-10 — apt 기반 Linux로 설치 범위를 넓히고, 패키지별 실패를 격리.
+- 2026-12-10 — tools.toml 계층 테이블·alias 생성·Neovim 시드·다중 패키지 매니저 경로 추가.

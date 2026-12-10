@@ -1,6 +1,7 @@
 """Exercise catalog validation and the cache's line-preserving editor."""
 
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -14,10 +15,11 @@ REPO = Path(__file__).resolve().parents[1]
 class CatalogTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="bedrock-catalog-")))
-        for relative in ("catalog", "home", "toolchains"):
+        for relative in ("catalog", "home"):
             shutil.copytree(REPO / relative, self.root / relative)
         (self.root / "scripts").mkdir()
         shutil.copy2(REPO / "scripts/catalog.py", self.root / "scripts/catalog.py")
+        shutil.copy2(REPO / "scripts/render_aliases.py", self.root / "scripts/render_aliases.py")
 
     def run_catalog(self, *args):
         return subprocess.run(
@@ -83,7 +85,12 @@ class CatalogTests(unittest.TestCase):
 
     def test_check_detects_layer_and_mise_drift(self):
         tools = self.root / "catalog/tools.toml"
-        tools.write_text(tools.read_text().replace('[l2.eza]\nmise = "eza"\n\n', ""))
+        tools.write_text(re.sub(r"^eza = .*\n", "", tools.read_text(), count=1, flags=re.M))
+        render = subprocess.run(
+            [sys.executable, "-B", str(self.root / "scripts/render_aliases.py")],
+            capture_output=True, text=True, timeout=15,
+        )
+        self.assert_ok(render)
         result = self.run_catalog("check")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("L2 and mise [tools] differ", result.stderr)

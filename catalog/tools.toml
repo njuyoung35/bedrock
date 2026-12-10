@@ -1,74 +1,37 @@
 # [SSoT] 도구 인벤토리 — L1(호스트 baseline)과 L2(사용자 도구)를 한 파일에서 본다.
 #
 # ── L1: 호스트 baseline ─────────────────────────────────────────────────────
-# base.nix가 이 파일의 [l1]을 읽어 environment.systemPackages를 만든다. 부팅·복구·운영,
-# justfile/스크립트, L2를 설치하는 부트스트랩(zsh·chezmoi·mise)에 필요한 도구만 둔다.
-# nix = nixpkgs attribute 이름.
+# base.nix가 [l1]을 읽어 environment.systemPackages를 만든다.
+#   nix    = nixpkgs attribute 이름
+#   note   = 선택 사항
+#   config = (선택) home/chezmoi 아래의 설정 소스 경로. neovim 시드가 참고한다.
 #
 # ── L2: 사용자 도구 ────────────────────────────────────────────────────────
 # [l2]의 키와 mise 이름은 home/chezmoi/dot_config/mise/config.toml의 [tools]와 정확히
 # 같아야 한다. scripts/catalog.py check가 이 일치를 강제한다. 버전의 실행 기준은
 # mise 파일이고, 이 파일은 계층별 목록을 한눈에 보여 주는 인벤토리다.
-# mise = mise가 이해하는 도구 이름.
-#
-# L1 판단 기준:
-#   1. 부팅/복구/운영(SSH·시크릿·재빌드)에 필요하거나
-#   2. justfile/스크립트가 직접 부르거나 (예: neovim ← just secrets-edit)
-#   3. L2를 설치하는 부트스트랩이거나 (zsh, chezmoi, mise)
-#   4. mise가 지원하지 않는 도구 (tree)
+#   mise    = mise 도구 이름
+#   exec    = (선택) 실제 실행 파일 이름. 기본은 도구 ID
+#   aliases = (선택) "이름=명령" 목록. render_aliases.py가 Bash/Zsh 공용 alias로 굽는다.
+#   note    = 선택 사항
 
-[l1.git]
-nix = "git"
+[l1]
+git = { nix = "git" }
+neovim = { nix = "neovim", config = "dot_config/nvim", note = "just secrets-edit가 EDITOR=nvim으로 직접 부른다" }
+just = { nix = "just" }
+tmux = { nix = "tmux" }
+curl = { nix = "curl" }
+jq = { nix = "jq" }
+tree = { nix = "tree", note = "mise 미지원. 다른 OS에서는 apt/brew로 따로 설치한다" }
+zsh = { nix = "zsh", note = "로그인 셸. L2 dotfiles의 전제" }
+chezmoi = { nix = "chezmoi", note = "L2 dotfiles 적용기" }
+mise = { nix = "mise", note = "L2 도구 설치기" }
 
-[l1.neovim]
-nix = "neovim"
-note = "just secrets-edit 가 EDITOR=nvim 으로 직접 부른다"
-
-[l1.just]
-nix = "just"
-
-[l1.tmux]
-nix = "tmux"
-
-[l1.curl]
-nix = "curl"
-
-[l1.jq]
-nix = "jq"
-
-[l1.tree]
-nix = "tree"
-note = "mise 미지원. 다른 OS에서는 apt/brew로 따로 설치한다"
-
-[l1.zsh]
-nix = "zsh"
-note = "로그인 셸. L2 dotfiles의 전제"
-
-[l1.chezmoi]
-nix = "chezmoi"
-note = "L2 dotfiles 적용기"
-
-[l1.mise]
-nix = "mise"
-note = "L2 도구 설치기"
-
-[l2.ripgrep]
-mise = "ripgrep"
-
-[l2.fd]
-mise = "fd"
-
-[l2.fzf]
-mise = "fzf"
-
-[l2.bat]
-mise = "bat"
-
-[l2.eza]
-mise = "eza"
-
-[l2.dust]
-mise = "dust"
-
-[l2.zoxide]
-mise = "zoxide"
+[l2]
+ripgrep = { mise = "ripgrep", exec = "rg", aliases = ["rgi=rg -i"] }
+fd = { mise = "fd", exec = "fdfind", aliases = ["fd=fdfind"] }
+bat = { mise = "bat", exec = "batcat", aliases = ["bat=batcat"] }
+fzf = { mise = "fzf" }
+eza = { mise = "eza", aliases = ["ls=eza", "l=eza -l --group-directories-first", "lt=eza -l --sort=newest", "llt=eza -l --sort=newest --git --icons"] }
+dust = { mise = "dust" }
+zoxide = { mise = "zoxide" }

@@ -25,7 +25,7 @@ context:
 user-env:
     bash "{{repo}}/scripts/user-env.sh"
 
-# 단일 apt 기반 설치기를 로컬 산출물로 굽는다(호스트에 적용하지 않음).
+# 단일 Linux 패키지 설치기를 로컬 산출물로 굽는다(호스트에 적용하지 않음).
 build-installer:
     python3 "{{repo}}/scripts/bake.py"
 
@@ -33,13 +33,25 @@ build-installer:
 test-installer:
     python3 "{{repo}}/tests/test_installer.py"
 
-# L1/L2 인벤토리, mise 목록, apt 매핑, 패키지 캐시의 일치를 검증한다.
+# L1/L2 인벤토리, mise 목록, 패키지 캐시, 생성 alias의 일치를 검증한다.
 check-catalog:
     python3 "{{repo}}/scripts/catalog.py" check
 
 # 캐시 편집기의 줄 보존·검증 동작을 시험한다.
 test-catalog:
     python3 "{{repo}}/tests/test_catalog.py"
+
+# tools.toml의 aliases에서 공용 alias 파일을 다시 굽는다.
+render-aliases:
+    python3 "{{repo}}/scripts/render_aliases.py"
+
+# Chezmoi 소스에서 정적 설정을 대상 홈으로 복사한다(예: just seed-home /root dot_config/nvim).
+seed-home target path:
+    python3 "{{repo}}/scripts/seed_home.py" --target "{{target}}" --path "{{path}}"
+
+# Chezmoi 시드 변환기를 시험한다.
+test-seed:
+    python3 "{{repo}}/tests/test_seed_home.py"
 
 # 비 NixOS 호스트/컨테이너 패키지 계획을 출력한다(catalog/_packages.toml).
 provision:

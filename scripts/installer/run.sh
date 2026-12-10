@@ -11,7 +11,7 @@ usage() {
     '' \
     '인자 없이 실행하면 터미널이 있는 경우 대화형 메뉴를 엽니다.' \
     '  --profile container    apt 기반 Linux용 프로필 (적용 시 명시)' \
-    '  --provider apt         apt 저장소의 배포판 버전 사용' \
+    '  --provider auto|apt|pacman|apk|dnf|brew  자동 감지(기본) 또는 강제' \
     '  --tools ID,ID          설치할 도구 ID, 예: ripgrep,fd,bat' \
     '  --bashrc keep|create|block|replace  유지(기본) / 없을 때 생성 / 관리 블록 갱신 / 전체 교체' \
     '  --plan                 변경 없이 선택과 계획 출력' \
@@ -55,7 +55,7 @@ parse_args() {
   done
 
   case $profile in ''|container) ;; *) usage_error "지원하지 않는 프로필: $profile" ;; esac
-  case $provider in apt) ;; *) usage_error "지원하지 않는 공급자: $provider" ;; esac
+  case $provider in auto|apt|pacman|apk|dnf|brew) ;; *) usage_error "지원하지 않는 공급자: $provider" ;; esac
   case $bashrc_mode in ''|keep|create|block|replace) ;; *) usage_error "지원하지 않는 Bash 설정: $bashrc_mode" ;; esac
   if [ "$interactive" = yes ] && { [ "$non_interactive" = yes ] || [ "$action" = apply ]; }; then
     usage_error '--interactive는 --non-interactive 또는 --apply와 함께 쓸 수 없습니다.'
@@ -85,9 +85,9 @@ normalize_tools() (
 prepare_plan() {
   tools=$(normalize_tools "$tools_input") || exit "$?"
   case $bashrc_mode in keep|create|block|replace) ;; *) usage_error 'Bash 설정 선택이 유효하지 않습니다.' ;; esac
-  plan_apt
-  blocked=$apt_block
-  if [ -z "$apt_block" ]; then
+  plan_packages
+  blocked=$pm_block
+  if [ -z "$pm_block" ]; then
     plan_bashrc
     blocked=$bashrc_block
     if [ -z "$blocked" ] && [ "$uid" != 0 ]; then
@@ -101,11 +101,12 @@ prepare_plan() {
 
 render_plan() {
   printf '%s\n' \
-    "build=$build_id" "profile=$profile" "provider=$provider" \
+    "build=$build_id" "profile=$profile" "provider=$provider" "manager=$pm" \
     "os=$kernel/$os_id/$os_version" "arch=$architecture" "container=$container" "uid=$uid" \
-    "tools=$tools" "apt.install=$apt_install" "apt.present=$apt_present" \
-    "apt.unavailable=$apt_unavailable" "bashrc.mode=$bashrc_mode" "bashrc.action=$bashrc_action"
-  if [ -n "$apt_install" ]; then printf '%s\n' 'apt.dependencies=resolved-on-apply'; fi
+    "tools=$tools" "packages.install=$pkg_install" "packages.present=$pkg_present_list" \
+    "packages.unavailable=$pkg_unavailable" "bashrc.mode=$bashrc_mode" "bashrc.action=$bashrc_action"
+  if [ -n "$pm_warning" ]; then printf 'warning=%s\n' "$pm_warning"; fi
+  if [ -n "$pkg_install" ]; then printf '%s\n' 'packages.dependencies=resolved-on-apply'; fi
   if [ -n "$bashrc_path" ]; then printf 'bashrc.path=%s\n' "$bashrc_path"; fi
   if [ -n "$blocked" ]; then printf 'blocked=%s\n' "$blocked"; fi
   printf 'replay=--profile %s --provider %s --tools %s --bashrc %s --plan\n' \
@@ -114,20 +115,20 @@ render_plan() {
 
 apply_plan() {
   [ -z "$blocked" ] || die "$blocked"
-  apt_status=0
+  pm_status=0
   # Bash settings are independent of any one tool. Apply them even if a
   # package is unavailable or fails, then report the partial failure.
-  apply_apt || apt_status=$?
+  apply_packages || pm_status=$?
   apply_bashrc
-  if [ "$apt_status" -ne 0 ]; then
+  if [ "$pm_status" -ne 0 ]; then
     note '일부 도구를 설치하지 못했습니다. 성공한 도구와 Bash 설정은 반영됐습니다.'
-    exit "$apt_status"
+    exit "$pm_status"
   fi
   note '적용을 마쳤습니다.'
 }
 
 main() {
-  action= profile= provider=apt tools_input= bashrc_mode=
+  action= profile= provider=auto tools_input= bashrc_mode=
   interactive=no non_interactive=no
   argc=$#
   parse_args "$@"
