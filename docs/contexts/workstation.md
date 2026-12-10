@@ -1,7 +1,8 @@
 # 컨텍스트: workstation
 
 `context=workstation`. mantle도 dsh 컨테이너도 아닌 머신(개발용 노트북 등)에서 이
-저장소를 다루는 경우다.
+저장소를 다루는 경우다. 원격 호스트의 설치·복구는 [mantle NixOS 가이드](../hosts/mantle.md)를
+참고한다.
 
 ## 할 수 있는 것
 

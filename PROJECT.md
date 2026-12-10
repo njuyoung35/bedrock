@@ -2,29 +2,34 @@
 
 > **이 문서 하나가 버전 관리다.**
 > `CHANGELOG.md`, semver 태그, Conventional Commits를 강제하지 않는다. 대신 "왜 지금
-> 이렇게 생겼는가"를 큰 흐름으로 남긴다. 커밋은 한 의도 단위로 자유롭게, 배포는
-> `git push` + `just deploy`로 한다. 릴리스 노트가 필요하면 이 문서의 해당 항목을 읽는다.
+> 이렇게 생겼는가"를 큰 흐름으로 남긴다. 커밋은 한 의도 단위로 자유롭게 한다. 호스트 배포
+> 절차는 [mantle 운영 가이드](docs/hosts/mantle.md#5-운영), 결정의 배경은 이 문서를 읽는다.
 
 ---
 
 ## 지금의 bedrock
 
-개인 소프트웨어 설정의 substrate. NixOS flake와 (앞으로) chezmoi dotfiles, 도구
-카탈로그를 한 저장소에 모은다. 현재는 **집에 있는 LG Gram 노트북(i5-8265U / 23GB /
-Wi-Fi only)을 NixOS 홈서버로 전환하고, Tailscale 위에서 dsh를 구동하는 MVP**다.
-원래 명세서의 i5-14500 데스크톱이 아니라 실제 대상에 맞춰 파티션 보존 설치로
-재설계했다. 데스크톱/추가 서비스는 아직 범위 밖이다.
+머신 기반 설정, 개인 홈 환경, 개발 도구와 프로젝트 진입점을 관리하는 저장소다. 현재 NixOS
+호스트 선언, Chezmoi·mise 사용자 환경, 비 NixOS 패키지 프로비저닝을 갖췄다. 임시 컨테이너의
+간결한 초기화와 팀 레포지토리에 설정을 인계하는 경로는 설계 중이다.
 
 - 저장소: <https://github.com/njuyoung35/bedrock>
 - 최초 구축일: 2026-12-04 (Asia/Seoul)
-- 검증 환경: Linux 컨테이너의 Nix 2.36, nixpkgs `27.05.20261201.c555305` (flake.lock 고정)
-- 현재 대상: NixOS 26.11, i5-8265U, 23GB, WD Blue SN570 1TB 공유 디스크, Wi-Fi only.
-  **USB ISO 수동 설치로 부팅 완료**(2026-12-04). dsh는 mantle의 Docker 컨테이너에서
-  돌고 있고, 그 컨테이너의 `/workspace`는 호스트 `/var/lib/dsh/workspace`를 본다.
+- NixOS flake 초기 검증 환경: Linux 컨테이너의 Nix 2.36, nixpkgs `27.05.20261201.c555305` (flake.lock 고정)
+- 첫 대상은 **mantle**이다. 원래 명세서의 i5-14500 데스크톱 대신 LG Gram을 NixOS 홈서버로
+  전환하고, 공유 디스크를 보존하는 USB 설치를 완료했다(2026-12-04). 장치 제약과 설치·운영
+  절차는 [mantle NixOS 가이드](docs/hosts/mantle.md)에 분리했다.
 
 ---
 
 ## 연대기
+
+### 2026-12-10 — bedrock 안내와 mantle 운영 절차를 분리
+
+루트 [README](README.md)는 bedrock의 범위와 사용 목적별 진입점을 안내한다. mantle의
+장치별 설치·재설치, 검증, 시크릿·Tailscale·dsh 운영 절차는
+[호스트 가이드](docs/hosts/mantle.md)로 옮겼다. 컨텍스트 문서에서 상세 운영 절차를
+연결하며, 이번 변경으로 호스트 설정이나 배포 동작은 바뀌지 않는다.
 
 ### 2026-12-06 — 호스트 프로비저닝: Nix 라우터를 접고 선언적 열거로
 
@@ -108,8 +113,9 @@ ext4 journal abort가 발생해 루트에 `emergency_ro`가 표시됐고 dsh는 
 이 항목은 진단 기록이며, 파일 이동·재빌드·디스크 복구가 완료됐다는 의미는 아니다.
 
 **nixos-anywhere 경로 제거.** USB ISO 설치가 확정됐으므로 `just bootstrap`과
-nixos-anywhere 안내를 저장소에서 걷어냈다. 남은 설치 경로는 README 3.4 하나다. disko는
-fileSystems(`/`, `/boot/efi`) 선언 용도로만 남기고 `destroy`를 모두 `false`로 내렸다.
+nixos-anywhere 안내를 저장소에서 걷어냈다. 남은 설치 경로는
+[USB ISO 수동 설치](docs/hosts/mantle.md#34-usb-nixos-iso로-직접-설치-현재-유일한-경로) 하나다.
+disko는 fileSystems(`/`, `/boot/efi`) 선언 용도로만 남기고 `destroy`를 모두 `false`로 내렸다.
 이제 저장소 어디에도 실행 중인 p5를 wipefs할 설정은 없다.
 
 **Tailscale 22번 SSH 접근 진단.** tailnet 주소로 mantle의 22번 SSH가 안 되는 원인은
@@ -117,7 +123,8 @@ fileSystems(`/`, `/boot/efi`) 선언 용도로만 남기고 `destroy`를 모두 
 `openFirewall = true`로 호스트는 이미 전부 허용하고 있고, 내려온 필터가
 `svc:dsh:443`만 허용하기 때문이다(위 "실서버에서 관찰한 상태"). 즉 **NixOS 재빌드로는
 해결되지 않는다.** 콘솔 ACL에 관리자 → mantle `22`를 추가하면 서버 재빌드 없이 즉시
-적용된다. 진단 절차와 grants 예시는 README "Tailscale SSH 접근" 절에 넣었다.
+적용된다. 진단 절차와 grants 예시는 [Tailscale SSH 접근](docs/hosts/mantle.md#tailscale-ssh-접근--22번이-막힐-때)을
+참고한다.
 
 **실행 컨텍스트 라우팅.** dsh는 컨테이너라 호스트를 직접 볼 수 없다. 호스트의
 `dsh-host-context.service`가 공유 workspace 루트에 `.host-context` 마커(hostname,
@@ -385,7 +392,7 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
   tailscale up까지 가능하다. 다음 마일스톤 후보.
 - **tailnet 주소로 22번 SSH가 막혀 있다.** 호스트 방화벽이 아니라 tailnet 접근 정책이
   `svc:dsh:443`만 허용하기 때문이다. 콘솔 ACL 수정이 필요하고 재빌드로는 해결되지 않는다
-  (2026-12-05 항목, README "Tailscale SSH 접근").
+  (2026-12-05 항목, [Tailscale SSH 접근](docs/hosts/mantle.md#tailscale-ssh-접근--22번이-막힐-때)).
 - 재설치하면 Tailscale 노드 identity가 바뀌어 IP가 바뀐다(기존 노드는 offline으로 남음).
   새 hostname은 `mantle`; 기존 `njuyoung35`는 삭제 대상. `dsh.<tailnet>` 서비스
   이름은 유지되지만, SSH는 새 MagicDNS 이름/IP로 해야 한다.
@@ -441,3 +448,4 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
   bedrock-user-env.service(chezmoi+mise).
 - 2026-12-06 — 비 NixOS 호스트 프로비저닝: 선언적 열거(packages.toml) +
   provision.sh. Nix 라우터 안은 폐기.
+- 2026-12-10 — 루트 안내를 사용 목적별로 개편하고 mantle 설치·운영 절차를 별도 가이드로 분리.

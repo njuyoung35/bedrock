@@ -5,6 +5,8 @@
 
 체크아웃 위치: `/var/lib/dsh/workspace/bedrock` (`BEDROCK_DIR`).
 
+USB 설치·재설치와 호스트 서비스 운영은 [mantle NixOS 가이드](../hosts/mantle.md)를 참고한다.
+
 ## 적용
 
 ```bash

@@ -84,7 +84,7 @@ in
   services = {
     dsh = {
       port = 3080;
-      # Tailscale Services 이름은 svc:<subdomain> 규칙을 따른다 (README 참고).
+      # Tailscale Services 이름은 svc:<subdomain> 규칙을 따른다 (docs/hosts/mantle.md).
       subdomain = "dsh";
     };
 

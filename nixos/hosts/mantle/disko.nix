@@ -1,7 +1,7 @@
 { vars, ... }:
 {
   # 기존 파티션 테이블을 건드리지 않는다. 두 개의 "disk"는 실제로는 파티션이다.
-  # disko의 destroy 경로는 이 저장소에서 쓰지 않는다(설치/재설치는 USB ISO 수동, README 3.4).
+  # disko의 destroy 경로는 쓰지 않는다(USB ISO 수동 설치: docs/hosts/mantle.md §3.4).
   # 남은 역할은 fileSystems(/ , /boot/efi) 선언뿐이지만, 실수로 disko를 실행해도
   # 실행 중인 루트 파티션이 wipefs되지 않도록 destroy는 모두 false로 둔다.
   disko.devices = {

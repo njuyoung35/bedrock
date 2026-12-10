@@ -95,7 +95,7 @@ ss -tlnp | grep 18081     # 0.0.0.0:18081 또는 *:18081 이어야 한다
 
 외부(tailnet) 노출은 호스트의 `services.tailscale.serve`가 `svc:<subdomain>`
 엔드포인트로 담당한다.
-README "컨테이너 서비스를 tailnet 도메인으로 노출" 참고.
+[mantle 운영 가이드의 tailnet 노출 절차](../hosts/mantle.md#컨테이너-서비스를-tailnet-도메인으로-노출)를 참고한다.
 
 ## git
 

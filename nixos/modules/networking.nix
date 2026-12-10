@@ -33,7 +33,7 @@
   # 이 설정은 선언적이다. services.tailscale.serve가 JSON을 만들어
   # `tailscale serve set-config --all`로 적용하므로, 수동 `tailscale serve` 명령이나
   # 설정 유실 문제가 없다. 다만 서비스 정의·호스트 승인·ACL은 여전히 Tailscale
-  # 콘솔 수동 작업이다(README "Tailscale Services" 절 참고).
+  # 콘솔 수동 작업이다(docs/hosts/mantle.md의 tailnet 노출 절차 참고).
   services.tailscale.serve = {
     enable = true;
     services = lib.mapAttrs' (

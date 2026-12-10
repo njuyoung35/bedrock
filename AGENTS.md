@@ -38,7 +38,8 @@ bash scripts/host-context.sh
 | 스크립트 | [scripts/](scripts/) | `host-context.sh`(컨텍스트 판정), `host-apply.sh`(재빌드 게이트), `user-env.sh`(L2 적용), `provision.sh`(비 NixOS 호스트/컨테이너 패키지) |
 | 컨텍스트 문서 | [docs/contexts/](docs/contexts/) | 이 파일이 라우팅하는 대상 |
 | 연대기 | [PROJECT.md](PROJECT.md) | 결정과 배경. 릴리스 노트 대신 이 문서 |
-| 운영 안내 | [README.md](README.md) | 설치/재설치/운영 |
+| 저장소 안내 | [README.md](README.md) | 목적별 진입점과 지원 범위 |
+| mantle 운영 안내 | [docs/hosts/mantle.md](docs/hosts/mantle.md) | NixOS 설치·재설치·검증·운영 |
 
 ---
 
