@@ -73,5 +73,5 @@ Gum이 이미 있고 터미널에서 쓸 수 있으면 다중 선택과 최종 �
   `_generated/`는 커밋하지 않는다. 테스트는 `python3 tests/test_installer.py`
   (또는 `just test-installer`)로 실행한다. apt와 홈에 대한 변경은 격리된 테스트에서 확인한다.
 - 카탈로그 일치는 `python3 scripts/catalog.py check`(또는 `just check-catalog`)로 확인한다.
-  [패키지 이름 캐시](../catalog/packages.toml)는 `scripts/catalog.py set`으로 한 키씩 갱신하고
-  커밋 전에 diff를 검토한다. 이 검사는 [CI](../.github/workflows/ci.yml)에서도 실행된다.
+  [패키지 이름 캐시](../catalog/_packages.toml)는 `_` 접두사로 표시한 기계 소유 파일이다.
+  `scripts/catalog.py set`으로 한 키씩 갱신하고 커밋 전에 diff를 검토한다. 이 검사는 [CI](../.github/workflows/ci.yml)에서도 실행된다.

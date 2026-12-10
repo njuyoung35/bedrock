@@ -41,7 +41,7 @@ check-catalog:
 test-catalog:
     python3 "{{repo}}/tests/test_catalog.py"
 
-# 비 NixOS 호스트/컨테이너 패키지 계획을 출력한다(catalog/packages.toml).
+# 비 NixOS 호스트/컨테이너 패키지 계획을 출력한다(catalog/_packages.toml).
 provision:
     bash "{{repo}}/scripts/provision.sh"
 

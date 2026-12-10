@@ -26,7 +26,7 @@ class CatalogTests(unittest.TestCase):
         )
 
     def packages_text(self):
-        return (self.root / "catalog/packages.toml").read_text()
+        return (self.root / "catalog/_packages.toml").read_text()
 
     def assert_ok(self, result):
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
@@ -49,7 +49,7 @@ class CatalogTests(unittest.TestCase):
         )
         self.assertIn("# 비 NixOS 호스트/컨테이너에 설치할 패키지 이름의 캐시.",
                       after)
-        with self.root.joinpath("catalog/packages.toml").open("rb") as stream:
+        with self.root.joinpath("catalog/_packages.toml").open("rb") as stream:
             self.assertEqual(tomllib.load(stream)["fd"]["apt"], "fd-find-test")
         self.assert_ok(self.run_catalog("check"))
 
@@ -60,7 +60,7 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(
             after, before.rstrip("\n") + '\n\n[nim]\nlayer = "base"\napt = "nim"\n',
         )
-        with self.root.joinpath("catalog/packages.toml").open("rb") as stream:
+        with self.root.joinpath("catalog/_packages.toml").open("rb") as stream:
             self.assertEqual(tomllib.load(stream)["nim"]["apt"], "nim")
 
     def test_set_is_idempotent(self):
@@ -89,7 +89,7 @@ class CatalogTests(unittest.TestCase):
         self.assertIn("L2 and mise [tools] differ", result.stderr)
 
     def test_check_detects_bad_package_schema(self):
-        packages = self.root / "catalog/packages.toml"
+        packages = self.root / "catalog/_packages.toml"
         packages.write_text(packages.read_text().replace('layer = "base"', 'layer = "os"', 1))
         result = self.run_catalog("check")
         self.assertNotEqual(result.returncode, 0)

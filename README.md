@@ -44,7 +44,7 @@ bash scripts/user-env.sh            # 실제 적용 (just user-env와 같은 경
 
 ## 비 NixOS 패키지 프로비저닝
 
-[배포판별 패키지 목록](catalog/packages.toml)을 읽는 기존 경로다. 영구 호스트에서는 목록을
+[배포판별 패키지 목록](catalog/_packages.toml)을 읽는 기존 경로다. 영구 호스트에서는 목록을
 참고해 직접 설치한다. Debian 12 컨테이너에서 도구를 고르고 Bash 설정을 적용하려면
 [새 컨테이너 설치기](docs/installer.md)를 사용한다.
 
@@ -56,8 +56,8 @@ bash scripts/provision.sh --apply        # base 패키지 설치
 `--all`은 dev 패키지를 포함하고, `--with-mise`는 mise·Chezmoi 설치를 추가한다. 목록에는
 `apt-get install` 등 패키지 매니저가 받는 설치 이름을 기록한다. Repology를 실행 중에 조회하지 않는 이유는
 [패키지 매핑 결정](CHANGELOG.md#2026-12-06--호스트-프로비저닝-nix-라우터를-접고-선언적-열거로)에 기록했다.
-목록은 사람이 검토하는 캐시이며, 기계는 `python3 scripts/catalog.py set`으로 한 항목씩
-갱신한다. L1·L2 도구 인벤토리는 [catalog/tools.toml](catalog/tools.toml)에 있다.
+목록은 기계가 생성·갱신하는 캐시(`_packages.toml`)이며, 사람은 `python3 scripts/catalog.py set`으로
+한 항목씩 고치고 diff를 검토한다. L1·L2 도구 인벤토리는 [catalog/tools.toml](catalog/tools.toml)에 있다.
 
 ## 저장소 운영
 

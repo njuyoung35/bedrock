@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 비 NixOS 호스트/컨테이너에 catalog/packages.toml 의 패키지를 설치한다.
+# 비 NixOS 호스트/컨테이너에 catalog/_packages.toml 의 패키지를 설치한다.
 #
 # 저장소 clone 없이도 동작한다:
 #   curl -fsSL https://raw.githubusercontent.com/njuyoung35/bedrock/main/scripts/provision.sh | bash
@@ -12,7 +12,7 @@
 #   --layer NAME   base | dev | all
 #
 # 설계: OS 패키지 매니저 라우팅을 피하려고 Nix를 쓰지 않는다(무겁다). 대신 패키지
-# 이름을 catalog/packages.toml 에 배포판별로 미리 적어 둔다. 표에 없는 조합은
+# 이름을 catalog/_packages.toml 에 배포판별로 미리 적어 둔다. 표에 없는 조합은
 # "수동 확인"으로 보고하고 건너뛴다. 조용히 실패하지 않는다.
 
 set -euo pipefail
@@ -44,13 +44,13 @@ load_packages() {
   fi
   local here
   here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
-  if [ -n "$here" ] && [ -r "$here/../catalog/packages.toml" ]; then
-    cat "$here/../catalog/packages.toml"; return
+  if [ -n "$here" ] && [ -r "$here/../catalog/_packages.toml" ]; then
+    cat "$here/../catalog/_packages.toml"; return
   fi
-  if [ -r "${PWD}/catalog/packages.toml" ]; then
-    cat "${PWD}/catalog/packages.toml"; return
+  if [ -r "${PWD}/catalog/_packages.toml" ]; then
+    cat "${PWD}/catalog/_packages.toml"; return
   fi
-  curl -fsSL "${RAW_BASE}/catalog/packages.toml"
+  curl -fsSL "${RAW_BASE}/catalog/_packages.toml"
 }
 
 # TOML 부분집합 파서: [name] / key = "value" 만 처리한다.
@@ -97,7 +97,7 @@ say
 
 if [ -z "$pm" ]; then
   warn "지원하는 패키지 매니저를 찾지 못했습니다(apt/pacman/apk/dnf/brew)."
-  warn "catalog/packages.toml 의 목록을 보고 수동으로 설치하세요."
+  warn "catalog/_packages.toml 의 목록을 보고 수동으로 설치하세요."
   exit 1
 fi
 

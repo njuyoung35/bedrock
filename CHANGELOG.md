@@ -8,6 +8,17 @@
 
 ## 연대기
 
+### 2026-12-10 — 기계 소유 캐시를 `_packages.toml`로 이름 변경
+
+**배경.** `catalog/packages.toml`은 기계가 생성·갱신하는 캐시인데 일반 도구 선언처럼 보였다.
+
+**결정.** `catalog/_packages.toml`로 옮겨 `_` 접두사로 기계 소유임을 표시한다. 재현과 검토를
+위해 추적하며, 커밋하지 않는 `_generated/`와는 구분한다. `scripts/catalog.py`,
+`scripts/provision.sh`, 문서와 테스트의 경로를 갱신했다.
+
+**영향.** 이전 카탈로그 항목의 `catalog/packages.toml`은 이 파일의 이전 이름이다. 기존 raw
+GitHub 주소(`catalog/packages.toml`)는 더 이상 제공되지 않는다.
+
 ### 2026-12-10 — 도구 카탈로그 계층화와 릴리스 파이프라인
 
 **배경.** `catalog/tools.toml`에 L1의 `nix` 속성만 있어 L1/L2 도구를 한눈에 볼 수 없었다.
@@ -448,3 +459,4 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
 - 2026-12-10 — Debian 12 컨테이너용 단일 POSIX 설치기와 대화형/무인 공통 계획 도입.
 - 2026-12-10 — 연대기를 CHANGELOG.md로 분리하고 PROJECT.md를 현재 상태·원칙·마일스톤으로 축소.
 - 2026-12-10 — 도구 인벤토리 L1/L2 계층화, 패키지 캐시 편집기, CI·릴리스·curl 배포 경로 추가.
+- 2026-12-10 — 기계 소유 패키지 캐시를 `catalog/_packages.toml`로 이름 변경.

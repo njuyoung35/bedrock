@@ -33,7 +33,7 @@ bash scripts/host-context.sh
 | 호스트·서비스 SSoT | [nixos/hosts/mantle/vars.nix](nixos/hosts/mantle/vars.nix) | 값을 다른 파일에 복제하지 않는다 |
 | L1 도구 SSoT | [catalog/tools.toml](catalog/tools.toml) | `[l1]`을 `base.nix`가 직접 소비 |
 | 도구 인벤토리 | [catalog/tools.toml](catalog/tools.toml) | `[l1]` baseline + `[l2]` mise 목록. `scripts/catalog.py check`가 일치를 강제 |
-| 패키지 이름 캐시 | [catalog/packages.toml](catalog/packages.toml) | 사람이 검토하는 중간 포맷. 기계는 `scripts/catalog.py set`으로 한 키만 갱신 |
+| 패키지 이름 캐시 | [catalog/_packages.toml](catalog/_packages.toml) | 기계가 생성·갱신하는 캐시(`_` 접두사). 사람은 diff만 검토하고 `scripts/catalog.py set`으로 고친다 |
 | L2 프로필 | [home/chezmoi/](home/chezmoi/) | chezmoi dotfiles + mise 도구. Nix 밖 계층 |
 | 컨테이너 설치기 | [docs/installer.md](docs/installer.md) | `just build-installer` → `_generated/` 산출물. 대상은 별도의 Debian 컨테이너 |
 | 모듈 | [nixos/modules/](nixos/modules/) | base / networking / sops / power / remote-dev / apply-gateway / user-env / containers |

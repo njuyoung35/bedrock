@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Validate bedrock's catalogs and edit the distro package cache safely.
 
-The package cache is a human-reviewed intermediate format. Agents may propose
-changes with `set`; the command edits only the requested key, preserves every
-other line, validates the result with tomllib, and writes atomically. It never
-queries package registries at runtime.
+The package cache is machine-owned (`catalog/_packages.toml`) and committed for
+review. Agents may propose changes with `set`; the command edits only the
+requested key, preserves every other line, validates the result with tomllib,
+and writes atomically. It never queries package registries at runtime.
 """
 
 import argparse
@@ -16,7 +16,7 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "catalog/tools.toml"
-PACKAGES = ROOT / "catalog/packages.toml"
+PACKAGES = ROOT / "catalog/_packages.toml"
 MISE = ROOT / "home/chezmoi/dot_config/mise/config.toml"
 APT = ROOT / "toolchains/apt.toml"
 
@@ -42,11 +42,11 @@ def validate_packages(text: str | None = None) -> dict:
     try:
         document = tomllib.loads(text) if text is not None else load(PACKAGES)
     except tomllib.TOMLDecodeError as exc:
-        raise CatalogError(f"catalog/packages.toml: {exc}") from exc
+        raise CatalogError(f"catalog/_packages.toml: {exc}") from exc
     if not document:
-        raise CatalogError("catalog/packages.toml: at least one tool is required")
+        raise CatalogError("catalog/_packages.toml: at least one tool is required")
     for tool, entry in document.items():
-        where = f"catalog/packages.toml [{tool}]"
+        where = f"catalog/_packages.toml [{tool}]"
         if not NAME.fullmatch(tool):
             raise CatalogError(f"{where}: invalid tool id")
         if not isinstance(entry, dict):
@@ -176,7 +176,7 @@ def set_package(tool: str, manager: str, name: str, layer: str) -> None:
             temporary.replace(PACKAGES)
         finally:
             temporary.unlink(missing_ok=True)
-    print(f"catalog/packages.toml: [{tool}] {manager} = {name}")
+    print(f"catalog/_packages.toml: [{tool}] {manager} = {name}")
 
 
 def list_packages() -> None:
@@ -191,8 +191,8 @@ def list_packages() -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("check", help="validate packages.toml, tools.toml, mise and apt mapping")
-    edit = sub.add_parser("set", help="set one package-manager name in packages.toml")
+    sub.add_parser("check", help="validate _packages.toml, tools.toml, mise and apt mapping")
+    edit = sub.add_parser("set", help="set one package-manager name in _packages.toml")
     edit.add_argument("tool")
     edit.add_argument("manager", choices=DISTROS)
     edit.add_argument("name")
