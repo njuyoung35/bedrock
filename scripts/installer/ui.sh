@@ -32,33 +32,106 @@ EOF_MENU_TABLE
     return 0
   fi
 
+  menu_count=$number
+  has_number() {
+    case " $2 " in *" $1 "*) return 0 ;; esac
+    return 1
+  }
+
   while :; do
-    printf '번호 (예: 1,3; q: 취소): ' >&4
+    printf '번호 (1,3 / 1-4 / all / all,-3; q: 취소): ' >&4
     IFS= read -r answer <&3 || return 1
+    answer=$(printf '%s' "$answer" | tr -d '[:space:]')
     case $answer in
+      '') printf '번호를 입력하세요.\n' >&4; continue ;;
       q|Q) return 1 ;;
-      ''|,*|*,|*,,*|*[!0-9,]*) printf '쉼표로 구분한 번호를 입력하세요.\n' >&4; continue ;;
+      *[!0-9a-zA-Z,-]*) printf '번호, 범위, all, 제외(-N)만 쓸 수 있습니다.\n' >&4; continue ;;
     esac
+
     old_ifs=$IFS
     IFS=,
     set -- $answer
     IFS=$old_ifs
+    wanted=
+    excluded=
+    select_all=no
+    valid=yes
+    for token do
+      case $token in
+        all|ALL|All) select_all=yes ;;
+        -*)
+          spec=${token#-}
+          case $spec in
+            *-*)
+              start=${spec%%-*}
+              finish=${spec#*-}
+              case $start in ''|*[!0-9]*) valid=no; break ;; esac
+              case $finish in ''|*[!0-9]*) valid=no; break ;; esac
+              if [ "$start" -lt 1 ] || [ "$finish" -gt "$menu_count" ] ||
+                 [ "$start" -gt "$finish" ]; then
+                valid=no
+                break
+              fi
+              number=$start
+              while [ "$number" -le "$finish" ]; do
+                has_number "$number" "$excluded" || excluded="${excluded:+$excluded }$number"
+                number=$((number + 1))
+              done ;;
+            *)
+              case $spec in ''|*[!0-9]*) valid=no; break ;; esac
+              if [ "$spec" -lt 1 ] || [ "$spec" -gt "$menu_count" ]; then
+                valid=no
+                break
+              fi
+              has_number "$spec" "$excluded" || excluded="${excluded:+$excluded }$spec" ;;
+          esac ;;
+        *-*)
+          start=${token%%-*}
+          finish=${token#*-}
+          case $start in ''|*[!0-9]*) valid=no; break ;; esac
+          case $finish in ''|*[!0-9]*) valid=no; break ;; esac
+          if [ "$start" -lt 1 ] || [ "$finish" -gt "$menu_count" ] ||
+             [ "$start" -gt "$finish" ]; then
+            valid=no
+            break
+          fi
+          number=$start
+          while [ "$number" -le "$finish" ]; do
+            has_number "$number" "$wanted" || wanted="${wanted:+$wanted }$number"
+            number=$((number + 1))
+          done ;;
+        *)
+          case $token in ''|*[!0-9]*) valid=no; break ;; esac
+          if [ "$token" -lt 1 ] || [ "$token" -gt "$menu_count" ]; then
+            valid=no
+            break
+          fi
+          has_number "$token" "$wanted" || wanted="${wanted:+$wanted }$token" ;;
+      esac
+    done
+
+    if [ "$valid" != yes ]; then
+      printf '메뉴 번호와 범위를 확인하세요(1-%s).\n' "$menu_count" >&4
+      continue
+    fi
+    # A bare blacklist ("-3") means all except 3.
+    if [ "$select_all" = no ] && [ -z "$wanted" ] && [ -n "$excluded" ]; then
+      select_all=yes
+    fi
+
     selected=
-    for choice do
-      number=0
-      found=no
-      for menu_id in $menu_ids; do
-        number=$((number + 1))
-        if [ "$choice" = "$number" ]; then
-          selected=${selected:+$selected,}$menu_id
-          found=yes
-          break
-        fi
-      done
-      [ "$found" = yes ] || break
+    found=no
+    number=0
+    for menu_id in $menu_ids; do
+      number=$((number + 1))
+      has_number "$number" "$excluded" && continue
+      if [ "$select_all" = yes ] || has_number "$number" "$wanted"; then
+        selected=${selected:+$selected,}$menu_id
+        found=yes
+      fi
     done
     if [ "$found" = yes ]; then printf '%s\n' "$selected"; return 0; fi
-    printf '메뉴에 있는 번호를 고르세요.\n' >&4
+    printf '도구를 하나 이상 선택하세요.\n' >&4
   done
 )
 

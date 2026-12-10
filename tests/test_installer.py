@@ -661,6 +661,30 @@ class InstallerTests(unittest.TestCase):
                 self.assertTrue(fixture.transcript.read_bytes().strip())
                 self.assert_no_mutations(fixture, before)
 
+    def test_numeric_menu_supports_ranges_all_and_blacklist(self):
+        cases = (
+            (b"1-3\n1\n", "ripgrep,fd,bat", "ripgrep fd-find bat"),
+            (b"all\n1\n", "ripgrep,fd,bat,fzf,eza,dust,zoxide",
+             "ripgrep fd-find bat fzf eza du-dust zoxide"),
+            (b"all,-2\n1\n", "ripgrep,bat,fzf,eza,dust,zoxide",
+             "ripgrep bat fzf eza du-dust zoxide"),
+            (b"-2\n1\n", "ripgrep,bat,fzf,eza,dust,zoxide",
+             "ripgrep bat fzf eza du-dust zoxide"),
+        )
+        for answers, tools, install in cases:
+            with self.subTest(answers=answers):
+                fixture = self.fixture()
+                fixture.answers.write_bytes(answers)
+                result = fixture.run(*CONTEXT, "--interactive", "--plan")
+                self.assert_plan(result, tools=tools, install=install)
+
+    def test_numeric_menu_rejects_out_of_range_before_retrying(self):
+        fixture = self.fixture()
+        fixture.answers.write_bytes(b"9-2\n1-3\n1\n")
+        result = fixture.run(*CONTEXT, "--interactive", "--plan")
+        self.assert_plan(result)
+        self.assertIn("메뉴 번호와 범위를 확인하세요".encode(), fixture.transcript.read_bytes())
+
     def test_text_wizard_q_or_eof_never_applies(self):
         # EOF at the final confirmation is equivalent to pressing Ctrl-D.
         for answers in (b"q\n", b"1,2,3\n3\nq\n", b"1,2,3\n3\n"):
