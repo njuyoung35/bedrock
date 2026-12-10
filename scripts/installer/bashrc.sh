@@ -1,7 +1,7 @@
 # The Bash payload is copied as bytes; the POSIX installer never sources it.
 
-marker_begin='# >>> bedrock >>>'
-marker_end='# <<< bedrock <<<'
+marker_begin='# >>> BEDROCK >>>'
+marker_end='# <<< BEDROCK <<<'
 
 plan_bashrc() {
   bashrc_action=keep

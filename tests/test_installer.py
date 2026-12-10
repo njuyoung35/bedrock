@@ -416,8 +416,8 @@ class InstallerTests(unittest.TestCase):
         replacement = fixture.bashrc.read_bytes()
         self.assertTrue(replacement.strip())
         self.assertNotEqual(replacement, ORIGINAL)
-        self.assertIn(b"# >>> bedrock >>>", replacement)
-        self.assertIn(b"# <<< bedrock <<<", replacement)
+        self.assertIn(b"# >>> BEDROCK >>>", replacement)
+        self.assertIn(b"# <<< BEDROCK <<<", replacement)
 
         before = fixture.home_snapshot()
         self.assert_plan(fixture.run(*args), install="", present=" ".join(PACKAGES),
@@ -467,6 +467,7 @@ class InstallerTests(unittest.TestCase):
         aliases = (REPO / "home/chezmoi/dot_config/shell/aliases.sh").read_bytes()
         self.assertIn(aliases, contents)
         self.assertNotIn(b"@BEDROCK_ALIASES@", contents)
+        self.assertIn(b"DO NOT EDIT", contents)
         self.assertEqual(list(fixture.home.iterdir()), [fixture.bashrc])
         self.assertEqual(fixture.calls("apt-get"), [])
 
@@ -478,8 +479,8 @@ class InstallerTests(unittest.TestCase):
         self.assert_success(fixture.run(*args))
         data = fixture.bashrc.read_bytes()
         self.assertTrue(data.startswith(ORIGINAL))
-        self.assertIn(b"# >>> bedrock >>>", data)
-        self.assertIn(b"# <<< bedrock <<<", data)
+        self.assertIn(b"# >>> BEDROCK >>>", data)
+        self.assertIn(b"# <<< BEDROCK <<<", data)
         self.assertEqual(len(list(fixture.home.glob(".bashrc.bedrock-bak.*"))), 1)
 
         before = fixture.home_snapshot()
@@ -501,14 +502,14 @@ class InstallerTests(unittest.TestCase):
         self.assertNotIn(b"# old block", data)
         self.assertTrue(data.startswith(ORIGINAL))
         self.assertTrue(data.endswith(b"export AFTER_BLOCK=1\n"))
-        self.assertIn(b"# >>> bedrock >>>", data)
-        self.assertIn(b"# <<< bedrock <<<", data)
+        self.assertIn(b"# >>> BEDROCK >>>", data)
+        self.assertIn(b"# <<< BEDROCK <<<", data)
         self.assertGreaterEqual(len(list(fixture.home.glob(".bashrc.bedrock-bak.*"))), 2)
 
     def test_block_rejects_malformed_markers(self):
         fixture = self.fixture()
         fixture.configure(installed=PACKAGES)
-        fixture.bashrc.write_bytes(b"# >>> bedrock >>>\nuser content\n")
+        fixture.bashrc.write_bytes(b"# >>> BEDROCK >>>\nuser content\n")
         before = fixture.home_snapshot()
         plan = fixture.run(*CONTEXT, *TOOLS, "--bashrc", "block", "--plan")
         self.assert_plan(plan, install="", present=" ".join(PACKAGES), action="blocked")
