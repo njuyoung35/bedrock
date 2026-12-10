@@ -1,6 +1,5 @@
 # >>> BEDROCK >>>
 # DO NOT EDIT — managed by the bedrock installer; manual changes are overwritten.
-# 이 구간은 bedrock 설치기가 관리한다. 직접 고치면 다음 --bashrc block 실행에서 덮어쓴다.
 case $- in
   *i*)
     HISTCONTROL=${HISTCONTROL:-ignoreboth}

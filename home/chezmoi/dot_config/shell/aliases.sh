@@ -1,4 +1,4 @@
-# bedrock — Bash와 Zsh에서 공유하는 대화형 alias.
+# Shared interactive Bash/Zsh aliases for bedrock.
 if command -v eza >/dev/null 2>&1; then
   alias ls='eza'
   alias l='eza -l --group-directories-first'
@@ -14,7 +14,7 @@ if command -v rg >/dev/null 2>&1; then
   alias rgi='rg -i'
 fi
 
-# Debian 네이티브 패키지가 다른 이름의 실행 파일만 제공하는 경우.
+# Debian's native package may only provide a differently named executable.
 if ! command -v fd >/dev/null 2>&1 && command -v fdfind >/dev/null 2>&1; then
   alias fd='fdfind'
 fi
