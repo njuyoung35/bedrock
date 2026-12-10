@@ -39,7 +39,7 @@ bash scripts/provision.sh --apply        # base 패키지 설치
 
 `--all`은 dev 패키지를 포함하고, `--with-mise`는 mise·Chezmoi 설치를 추가한다. 목록에는
 `apt-get install` 등 패키지 매니저가 받는 설치 이름을 기록한다. Repology를 실행 중에 조회하지 않는 이유는
-[패키지 매핑 결정](PROJECT.md#2026-12-06--호스트-프로비저닝-nix-라우터를-접고-선언적-열거로)에 기록했다.
+[패키지 매핑 결정](CHANGELOG.md#2026-12-06--호스트-프로비저닝-nix-라우터를-접고-선언적-열거로)에 기록했다.
 NixOS 호스트의 운영용 도구는 별도 [baseline](catalog/tools.toml)에서 관리한다.
 
 ## 저장소 운영
@@ -51,7 +51,8 @@ just --list                   # just가 설치된 개발 환경에서 사용 가
 
 [justfile](justfile)은 저장소 작업의 진입점이다. 현재 `just check`는 Nix flake 검사이며,
 호스트 변경은 [실행 컨텍스트별 절차](AGENTS.md#0-항상-먼저-실행-컨텍스트를-확인한다)를 따른다.
-결정의 배경과 변경 이력은 [PROJECT.md](PROJECT.md)에 기록한다.
+결정의 배경과 변경 이력은 [CHANGELOG.md](CHANGELOG.md), 현재 상태와 다음 마일스톤은
+[PROJECT.md](PROJECT.md)에 기록한다.
 
 ## 설계 중인 경로
 

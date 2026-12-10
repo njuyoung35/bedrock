@@ -38,7 +38,8 @@ bash scripts/host-context.sh
 | 제어면 | [justfile](justfile) | 호스트 전용 레시피는 `host-ready` 가드가 있다 |
 | 스크립트 | [scripts/](scripts/) | `host-context.sh`(컨텍스트 판정), `host-apply.sh`(재빌드 게이트), `user-env.sh`(L2 적용), `provision.sh`(비 NixOS 호스트/컨테이너 패키지) |
 | 컨텍스트 문서 | [docs/contexts/](docs/contexts/) | 이 파일이 라우팅하는 대상 |
-| 연대기 | [PROJECT.md](PROJECT.md) | 결정과 배경. 릴리스 노트 대신 이 문서 |
+| 현재 상태 | [PROJECT.md](PROJECT.md) | 범위, 운영 원칙, 다음 마일스톤 |
+| 변경 기록 | [CHANGELOG.md](CHANGELOG.md) | 날짜별 결정과 변경. 오래된 항목은 지우지 않는다 |
 | 저장소 안내 | [README.md](README.md) | 목적별 진입점과 지원 범위 |
 | mantle 운영 안내 | [docs/hosts/mantle.md](docs/hosts/mantle.md) | NixOS 설치·재설치·검증·운영 |
 
@@ -60,7 +61,8 @@ bash scripts/host-context.sh
    `docker`를 직접 실행하지 않는다. 시스템 적용은 `bash scripts/host-apply.sh`(재빌드
    게이트)로만 요청하고, 그 밖의 호스트 작업은 사람에게 넘긴다.
 5. **한 커밋 = 한 의도.** 메시지 형식은 자유(`fix:` prefix 강제 없음). 구조/전제/결정이
-   바뀌면 `PROJECT.md`에 날짜 항목을 추가한다. 오래된 항목은 지우지 않는다.
+   바뀌면 [CHANGELOG.md](CHANGELOG.md)에 날짜 항목을 추가하고, 현재 상태가 달라지면
+   [PROJECT.md](PROJECT.md)를 함께 고친다. 오래된 항목은 지우지 않는다.
 
 ---
 

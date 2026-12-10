@@ -117,7 +117,7 @@ just check
 ### 3.3 nixos-anywhere 경로 — **제거됨**
 
 초기 설치에는 `nixos-anywhere`를 썼지만, 공유 디스크에서 disko가 p5를 wipefs하지 않고
-기존 Debian ext4 위에 NixOS를 덮어 부팅이 깨졌다(PROJECT.md 2026-12-04). 이후
+기존 Debian ext4 위에 NixOS를 덮어 부팅이 깨졌다(CHANGELOG.md 2026-12-04). 이후
 `just bootstrap`과 nixos-anywhere 안내를 저장소에서 제거했고, disko의 `destroy`도
 `false`로 내렸다. 설치와 재설치는 **§3.4 하나만** 쓴다.
 
@@ -526,7 +526,7 @@ mantle에 `tag:server`가 없으면 `"dst"`를 `["mantle"]` 또는 `["*"]`로 �
 - dsh 컨테이너는 호스트 홈/`~/.ssh`를 마운트하지 않고, 전용 디렉터리 두 개만 쓴다.
 - 컨테이너 포트는 loopback에만 바인딩하고, 공인 인터페이스는 SSH 외 차단한다.
 - 이미지 태그는 `devtools-latest`(devtools 변형 추적). `latest`/`admin-*`는 금지 —
-  `latest`는 devtools 레이어가 빠진 별도 변형이다(PROJECT.md 2026-12-05).
+  `latest`는 devtools 레이어가 빠진 별도 변형이다(CHANGELOG.md 2026-12-05).
 - dsh 내장 Basic Auth는 쓰지 않는다. 접근 제어는 Tailscale ACL이 담당한다. 각 서비스는
   443에서 Tailscale Serve가 TLS를 끝내고 호스트 루프백 포트로만 넘긴다.
 - **Secure Boot는 꺼져 있어야 한다.** 켜야 하면 lanzaboote/서명 키 설계가 별도로 필요하다.
@@ -544,4 +544,5 @@ mantle에 `tag:server`가 없으면 `"dst"`를 `["mantle"]` 또는 `["*"]`로 �
 - 추가 서비스(QuickSilver 등), 모니터링(Beszel/Homepage), 백업
 - Secure Boot를 유지해야 할 경우 lanzaboote/UKI 설계
 
-자세한 배경·결정·열린 질문은 [`PROJECT.md`](../../PROJECT.md)에 이어서 기록한다.
+자세한 배경과 결정은 [`CHANGELOG.md`](../../CHANGELOG.md), 현재 상태·운영 원칙·다음
+마일스톤은 [`PROJECT.md`](../../PROJECT.md)에 기록한다.
