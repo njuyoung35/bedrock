@@ -16,6 +16,18 @@ default:
 check:
     nix flake check "{{repo}}"
 
+# 다음 릴리스 버전과 push 대상을 확인한다(VERSION·태그 변경 없음).
+release-plan:
+    bash "{{repo}}/scripts/release.sh" --plan
+
+# check → VERSION 갱신 커밋 → main/tag push. 마지막에 확인을 묻는다.
+release: check
+    bash "{{repo}}/scripts/release.sh"
+
+# 확인 없이 릴리스한다(자동화용).
+release-yes: check
+    bash "{{repo}}/scripts/release.sh" --yes
+
 # 실행 컨텍스트(컨테이너/호스트/워크스테이션)와 읽어야 할 가이드를 출력한다.
 # 컨테이너에는 just가 없으므로 어디서든 `bash scripts/host-context.sh`를 쓸 수 있다.
 context:

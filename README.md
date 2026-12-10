@@ -59,6 +59,18 @@ bash scripts/provision.sh --apply        # base 패키지 설치
 목록은 기계가 생성·갱신하는 캐시(`_packages.toml`)이며, 사람은 `python3 scripts/catalog.py set`으로
 한 항목씩 고치고 diff를 검토한다. L1·L2 도구 인벤토리는 [catalog/tools.toml](catalog/tools.toml)에 있다.
 
+## 릴리스
+
+`VERSION`이 마지막으로 발행한 버전의 기준이다. 호스트에서 먼저 계획을 보고, 확인 후 실행한다.
+
+```bash
+just release-plan   # 다음 vYYYY.MM.DD[.N], push할 커밋만 출력 (nix check 없음)
+just release        # nix flake check → VERSION 커밋 → main/tag push
+```
+
+`just release`는 기존 태그와 겹치지 않는 다음 버전을 고르고, 실패 후 재실행하면 로컬 태그를
+기준으로 이어간다. 태그가 원격에 올라가면 릴리스 워크플로가 산출물과 체크섬을 발행한다.
+
 ## 저장소 운영
 
 ```bash

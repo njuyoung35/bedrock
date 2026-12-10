@@ -42,6 +42,7 @@ bash scripts/host-context.sh
 | 컨텍스트 문서 | [docs/contexts/](docs/contexts/) | 이 파일이 라우팅하는 대상 |
 | 현재 상태 | [PROJECT.md](PROJECT.md) | 범위, 운영 원칙, 다음 마일스톤 |
 | 변경 기록 | [CHANGELOG.md](CHANGELOG.md) | 날짜별 결정과 변경. 오래된 항목은 지우지 않는다 |
+| 릴리스 | [VERSION](VERSION), [scripts/release.sh](scripts/release.sh) | `just release-plan` / `just release`로 버전·태그·push |
 | 저장소 안내 | [README.md](README.md) | 목적별 진입점과 지원 범위 |
 | mantle 운영 안내 | [docs/hosts/mantle.md](docs/hosts/mantle.md) | NixOS 설치·재설치·검증·운영 |
 

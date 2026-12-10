@@ -8,6 +8,14 @@
 
 ## 연대기
 
+### 2026-12-10 — VERSION 기준 릴리스 자동화
+
+릴리스 절차를 `just release`로 묶었다. `VERSION` 파일이 마지막 발행 버전을 보관하고,
+`scripts/release.sh`가 오늘 날짜와 기존 로컬/원격 태그를 확인해 겹치지 않는 다음 버전을
+고른다. clean·main·origin/main 조상 조건을 검사하고, VERSION 커밋 → 로컬 태그 → main push →
+태그 push 순서로 진행한다. 중간 실패 후 재실행하면 HEAD의 릴리스 커밋/태그를 보고 이어간다.
+`just release-plan`은 변경 없이 다음 버전과 커밋만 보여 준다.
+
 ### 2026-12-10 — 숫자 선택에 범위·전체·블랙리스트 문법 추가
 
 번호 메뉴에서 `1,3` 외에 `1-4`(범위), `all`(전체), `all,-3`(3 제외), `-3`(전체에서 3 제외)을
@@ -508,3 +516,4 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
 - 2026-12-10 — apt 기반 Linux로 설치 범위를 넓히고, 패키지별 실패를 격리.
 - 2026-12-10 — tools.toml 계층 테이블·alias 생성·Neovim 시드·다중 패키지 매니저 경로 추가.
 - 2026-12-10 — 도구 번호 선택에 1-4 범위, all, -N 블랙리스트 문법 추가.
+- 2026-12-10 — VERSION 기준 `just release-plan`/`just release` 릴리스 자동화 추가.
