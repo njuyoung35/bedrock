@@ -82,6 +82,12 @@ def bake() -> str:
     if template.count(marker) != 1:
         raise ValueError("Bashrc needs exactly one aliases marker")
     bashrc = template.replace(marker, ALIASES.read_text(encoding="utf-8").rstrip("\n"))
+    begin_marker = "# >>> bedrock >>>"
+    end_marker = "# <<< bedrock <<<"
+    if (bashrc.count(begin_marker) != 1 or bashrc.count(end_marker) != 1
+            or not bashrc.startswith(begin_marker)
+            or not bashrc.rstrip("\n").endswith(end_marker)):
+        raise ValueError("Bashrc needs exactly one managed block at its boundaries")
     end = "BEDROCK_BASHRC_PAYLOAD"
     if end in bashrc.splitlines():
         raise ValueError("Bashrc contains the reserved payload delimiter")

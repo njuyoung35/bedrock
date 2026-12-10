@@ -13,7 +13,7 @@ usage() {
     '  --profile container    컨테이너용 프로필 (적용 시 명시)' \
     '  --provider apt         apt 저장소의 배포판 버전 사용' \
     '  --tools ID,ID          설치할 도구 ID, 예: ripgrep,fd,bat' \
-    '  --bashrc keep|create|replace  유지(기본) / 없을 때 생성 / 백업 후 교체' \
+    '  --bashrc keep|create|block|replace  유지(기본) / 없을 때 생성 / 관리 블록 갱신 / 전체 교체' \
     '  --plan                 변경 없이 선택과 계획 출력' \
     '  --apply                명시한 프로필/도구를 질문 없이 적용' \
     '  --interactive          지정하지 않은 항목만 질문 (--plan과 조합 가능)' \
@@ -56,7 +56,7 @@ parse_args() {
 
   case $profile in ''|container) ;; *) usage_error "지원하지 않는 프로필: $profile" ;; esac
   case $provider in apt) ;; *) usage_error "지원하지 않는 공급자: $provider" ;; esac
-  case $bashrc_mode in ''|keep|create|replace) ;; *) usage_error "지원하지 않는 Bash 설정: $bashrc_mode" ;; esac
+  case $bashrc_mode in ''|keep|create|block|replace) ;; *) usage_error "지원하지 않는 Bash 설정: $bashrc_mode" ;; esac
   if [ "$interactive" = yes ] && { [ "$non_interactive" = yes ] || [ "$action" = apply ]; }; then
     usage_error '--interactive는 --non-interactive 또는 --apply와 함께 쓸 수 없습니다.'
   fi
@@ -84,7 +84,7 @@ normalize_tools() (
 
 prepare_plan() {
   tools=$(normalize_tools "$tools_input") || exit "$?"
-  case $bashrc_mode in keep|create|replace) ;; *) usage_error 'Bash 설정 선택이 유효하지 않습니다.' ;; esac
+  case $bashrc_mode in keep|create|block|replace) ;; *) usage_error 'Bash 설정 선택이 유효하지 않습니다.' ;; esac
   plan_apt
   blocked=$apt_block
   if [ -z "$apt_block" ]; then

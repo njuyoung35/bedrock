@@ -21,7 +21,7 @@ DEBIAN = 'ID=debian\nVERSION_ID="12"\nPRETTY_NAME="Debian GNU/Linux 12"\n'
 ORIGINAL = b"# Original local config\nexport USER_SETTING='keep me'\n# No final newline"
 
 # Nothing inherits the caller's PATH. Notably absent: real apt, sudo, curl, etc.
-UTILITIES = "awk cat chmod cmp cp date grep ln mkdir mktemp mv rm sed sha256sum tr"
+UTILITIES = "awk cat chmod cmp cp cut date grep head ln mkdir mktemp mv rm sed sha256sum tail tr"
 ABSOLUTE_PACKAGE_TOOL = re.compile(
     rb"/s?bin/(?:apt(?:-get|-cache)?|dpkg(?:-query)?|sudo|doas)(?![\w.-])"
 )
@@ -129,7 +129,7 @@ elif command == "gum" and args[:1] == ["choose"]:
     print("fake Gum chooser", file=sys.stderr)
     if options == ["ripgrep", "fd", "bat"]:
         print("bat\nfd\nripgrep")  # Order of selections need not be canonical.
-    elif options == ["keep", "create", "replace"]:
+    elif options == ["keep", "create", "block", "replace"]:
         print("create")
     else:
         fail("unexpected options")
@@ -416,6 +416,8 @@ class InstallerTests(unittest.TestCase):
         replacement = fixture.bashrc.read_bytes()
         self.assertTrue(replacement.strip())
         self.assertNotEqual(replacement, ORIGINAL)
+        self.assertIn(b"# >>> bedrock >>>", replacement)
+        self.assertIn(b"# <<< bedrock <<<", replacement)
 
         before = fixture.home_snapshot()
         self.assert_plan(fixture.run(*args), install="", present=" ".join(PACKAGES),
@@ -467,6 +469,52 @@ class InstallerTests(unittest.TestCase):
         self.assertNotIn(b"@BEDROCK_ALIASES@", contents)
         self.assertEqual(list(fixture.home.iterdir()), [fixture.bashrc])
         self.assertEqual(fixture.calls("apt-get"), [])
+
+    def test_block_appends_with_markers_and_is_idempotent(self):
+        fixture = self.fixture()
+        fixture.configure(installed=PACKAGES)
+        fixture.bashrc.write_bytes(ORIGINAL)
+        args = (*CONTEXT, *TOOLS, "--bashrc", "block", "--apply")
+        self.assert_success(fixture.run(*args))
+        data = fixture.bashrc.read_bytes()
+        self.assertTrue(data.startswith(ORIGINAL))
+        self.assertIn(b"# >>> bedrock >>>", data)
+        self.assertIn(b"# <<< bedrock <<<", data)
+        self.assertEqual(len(list(fixture.home.glob(".bashrc.bedrock-bak.*"))), 1)
+
+        before = fixture.home_snapshot()
+        plan = fixture.run(*CONTEXT, *TOOLS, "--bashrc", "block", "--plan")
+        self.assert_plan(plan, install="", present=" ".join(PACKAGES), action="unchanged")
+        self.assertEqual(fixture.home_snapshot(), before)
+        self.assertEqual(fixture.calls("apt-get"), [])
+
+    def test_block_updates_only_the_managed_section(self):
+        fixture = self.fixture()
+        fixture.configure(installed=PACKAGES)
+        fixture.bashrc.write_bytes(ORIGINAL)
+        self.assert_success(fixture.run(*CONTEXT, *TOOLS, "--bashrc", "block", "--apply"))
+        tampered = fixture.bashrc.read_bytes().replace(b"HISTCONTROL=", b"# old block\nHISTCONTROL=")
+        fixture.bashrc.write_bytes(tampered + b"\nexport AFTER_BLOCK=1\n")
+
+        self.assert_success(fixture.run(*CONTEXT, *TOOLS, "--bashrc", "block", "--apply"))
+        data = fixture.bashrc.read_bytes()
+        self.assertNotIn(b"# old block", data)
+        self.assertTrue(data.startswith(ORIGINAL))
+        self.assertTrue(data.endswith(b"export AFTER_BLOCK=1\n"))
+        self.assertIn(b"# >>> bedrock >>>", data)
+        self.assertIn(b"# <<< bedrock <<<", data)
+        self.assertGreaterEqual(len(list(fixture.home.glob(".bashrc.bedrock-bak.*"))), 2)
+
+    def test_block_rejects_malformed_markers(self):
+        fixture = self.fixture()
+        fixture.configure(installed=PACKAGES)
+        fixture.bashrc.write_bytes(b"# >>> bedrock >>>\nuser content\n")
+        before = fixture.home_snapshot()
+        plan = fixture.run(*CONTEXT, *TOOLS, "--bashrc", "block", "--plan")
+        self.assert_plan(plan, install="", present=" ".join(PACKAGES), action="blocked")
+        self.assertIn(b"\nblocked=", plan.stdout)
+        self.assert_rejected(fixture.run(*CONTEXT, *TOOLS, "--bashrc", "block", "--apply"))
+        self.assert_no_mutations(fixture, before)
 
     def test_create_and_replace_reject_bashrc_symlinks(self):
         for action in ("create", "replace"):
@@ -537,15 +585,21 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(fixture.calls("apt-get"), [])
 
     def test_text_wizard_and_flags_print_identical_plan_bytes(self):
-        for number, action in ((1, "keep"), (2, "create"), (3, "replace")):
-            with self.subTest(action=action):
+        cases = (
+            (1, "keep", "keep", False),
+            (2, "create", "create", False),
+            (3, "block", "block-append", True),
+            (4, "replace", "replace", True),
+        )
+        for number, mode, action, existing in cases:
+            with self.subTest(mode=mode):
                 fixture = self.fixture()
-                if action == "replace":
+                if existing:
                     fixture.bashrc.write_bytes(ORIGINAL)
                 before = fixture.home_snapshot()
                 fixture.answers.write_bytes(f"1,2,3\n{number}\n".encode())
                 wizard = fixture.run(*CONTEXT, "--interactive", "--plan")
-                flags = fixture.run(*CONTEXT, *TOOLS, "--bashrc", action, "--plan")
+                flags = fixture.run(*CONTEXT, *TOOLS, "--bashrc", mode, "--plan")
                 self.assert_plan(wizard, action=action)
                 self.assert_plan(flags, action=action)
                 self.assertEqual(wizard.stdout, flags.stdout)

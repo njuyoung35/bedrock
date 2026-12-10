@@ -60,10 +60,10 @@ EOF_MENU_TABLE
 )
 
 choose_bashrc() (
-  printf '\nBash 설정: 1) 유지  2) 없을 때 생성  3) 백업 후 교체\n' >&4
+  printf '\nBash 설정: 1) 유지  2) 없을 때 생성  3) 관리 블록 추가·갱신  4) 전체 교체\n' >&4
   if [ "$use_gum" = yes ]; then
     unset GUM_CHOOSE_OUTPUT_DELIMITER GUM_CHOOSE_SELECTED GUM_CHOOSE_TIMEOUT
-    gum choose --header 'Bash 설정' -- keep create replace <&3 2>&4
+    gum choose --header 'Bash 설정' -- keep create block replace <&3 2>&4
     return "$?"
   fi
   while :; do
@@ -72,9 +72,10 @@ choose_bashrc() (
     case $answer in
       ''|1) printf '%s\n' keep; return 0 ;;
       2) printf '%s\n' create; return 0 ;;
-      3) printf '%s\n' replace; return 0 ;;
+      3) printf '%s\n' block; return 0 ;;
+      4) printf '%s\n' replace; return 0 ;;
       q|Q) return 1 ;;
-      *) printf '1, 2, 3 중에서 고르세요.\n' >&4 ;;
+      *) printf '1, 2, 3, 4 중에서 고르세요.\n' >&4 ;;
     esac
   done
 )
