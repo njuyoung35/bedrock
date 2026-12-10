@@ -1,0 +1,72 @@
+# Debian 컨테이너 설치기
+
+`bedrock.sh` 하나로 도구를 고르고, 원할 때만 Bash 설정을 적용한다. 첫 버전의 대상은
+**Docker/Podman 표식이 있는 Debian 12 컨테이너**다. 기동 중인 개인 호스트의 패키지 관리,
+NixOS 재빌드, 팀 프로젝트 설정은 이 설치기가 맡지 않는다. 홈이 볼륨으로 연결되어 있다면
+셸 설정은 그 볼륨에 남으므로 적용 전에 대상 경로를 확인한다.
+
+## 로컬 빌드와 사용
+
+체크아웃에서 Python 3.11 이상으로 굽는다. 설치할 컨테이너에는 Python·Bash·mise·Chezmoi·Gum이
+필요하지 않다. POSIX `sh`와 Debian의 기본 명령(`apt-get`, `apt-cache`, `dpkg-query` 등)을 쓴다.
+
+```sh
+python3 scripts/bake.py                 # 또는 just build-installer
+sh _generated/release/bedrock.sh --help
+```
+
+빌드 결과를 대상 컨테이너로 가져간 다음 아래처럼 실행한다. 계획은 권한 상승 없이 조회할 수 있고,
+실제 적용은 컨테이너 root에서만 한다. 스크립트가 `sudo`를 부르지 않는다.
+
+```sh
+# 터미널에서 도구와 Bash 설정을 순서대로 선택
+sh bedrock.sh
+
+# 일부만 정해둔 경우: Bash 설정을 묻고, 적용 없이 동일한 계획 출력
+sh bedrock.sh --interactive --plan --tools ripgrep,fd,bat
+
+# 질문 없는 계획과 적용. --apply에는 프로필과 도구 목록이 필수다.
+sh bedrock.sh --profile container --provider apt --tools ripgrep,fd,bat --bashrc keep --plan
+sh bedrock.sh --profile container --provider apt --tools ripgrep,fd,bat --bashrc keep --apply
+```
+
+명시한 `--plan`에서는 터미널이 있어도 기본적으로 질문하지 않는다. `--interactive`를 따로
+지정하면 빠진 항목만 물을 수 있다. 둘을 함께 지정해도 도구·Bash 설정이 모두 명시되면 터미널
+없이 계획을 출력한다. `--non-interactive`는 질문을 금지할 뿐 적용 권한을 주지 않는다. 인자 없는
+호출에 터미널이 없거나 `CI`가 비어 있지 않으면 환경 요약과 도움말만 보여준다.
+
+Gum이 이미 있고 터미널에서 쓸 수 있으면 다중 선택과 최종 확인에 사용한다. 그렇지 않으면
+번호 메뉴로 **같은 선택**을 할 수 있다(`1,3`처럼 쉼표로 구분). Gum을 따로 설치하거나
+다운로드하지 않는다. 두 UI 모두 스크립트가 들어오는 stdin이 아니라 `/dev/tty`에서 답을 읽고,
+최종 확인의 빈 입력과 취소는 모두 미적용이다. 입력 플래그나 메뉴의 답은 같은 계획을 만든다.
+
+## 적용 범위
+
+- 도구: `ripgrep`, `fd`, `bat`을 지원한다. 설치 이름은 각각 `ripgrep`, `fd-find`, `bat`이다.
+  이미 설치된 패키지는 건너뛴다. `apt.unverified`는 **현재의 apt 목록**에서 후보를 확인하지
+  못한 항목이다. 계획에서는 apt 목록을 갱신하지 않는다. 적용 시 필요한 경우에만 `update`를
+  수행하고, 요청한 후보를 모두 확인한 뒤 설치한다. 의존 패키지는 그때 apt가 결정한다.
+  mise의 버전 요청을 apt 버전으로 번역하지는 않는다.
+- `--bashrc keep`: 홈 파일에 쓰지 않는다(기본값). `create`: 일반 `.bashrc`가 없을 때만
+  만든다. `replace`: 기존 일반 파일을 `.bashrc.bedrock-bak.*`에 백업하고 교체한다.
+  현재 실행자가 소유한 홈과 파일만 변경한다. 심볼릭 링크와 일반 파일이 아닌 경로는 변경하지
+  않는다. 이미 같은 내용이면 다시 쓰지 않는다. 새 파일은 Bash를 열 때 읽히며, 현재 셸이나
+  로그인 셸을 바꾸지 않는다.
+- 적용은 apt 설치가 성공한 뒤 Bash 설정을 배치하는 순서다. **apt 트랜잭션의 롤백은 제공하지
+  않는다.** 적용 중 문제가 생기면 계획과 출력으로 어느 단계가 실패했는지 확인한다.
+
+## 배포와 원본 관리
+
+공개 GitHub Release는 **아직 발행하지 않았다**. 발행 시에는 버전 고정 주소의 같은 산출물 하나를
+사용한다. 미리보기·대화형은 `curl -fsSL "$BEDROCK_URL" | sh`, 플래그는 `sh -s --` 뒤에 전달한다.
+자동화에서는 파일 다운로드 성공과 신뢰하는 릴리스 체크섬을 확인한 뒤 `sh bedrock.sh …`를 실행하는
+편이 좋다. 출력의 `build`는 선택을 재현할 때 비교할 식별자이고 `replay`는 동일 계획의 인자다.
+
+- [개인 mise 선언](../home/chezmoi/dot_config/mise/config.toml)의 도구 ID를 검증하고,
+  [apt 매핑](../toolchains/apt.toml)의 검증된 부분만 굽는다. 런타임에 변환 API를 조회하지 않는다.
+- [컨테이너 Bash 원본](../home/container/bashrc)은 Chezmoi 홈 적용 범위 밖에 있다.
+  [공용 alias 원본](../home/chezmoi/dot_config/shell/aliases.sh)을 빌드에 포함하므로 설치 시에는
+  `.bashrc` 외에 alias용 파일을 따로 쓰지 않는다.
+- [생성기](../scripts/bake.py)와 [설치기 원본](../scripts/installer/)을 편집한다.
+  `_generated/`는 커밋하지 않는다. 테스트는 `python3 tests/test_installer.py`
+  (또는 `just test-installer`)로 실행한다. apt와 홈에 대한 변경은 격리된 테스트에서 확인한다.

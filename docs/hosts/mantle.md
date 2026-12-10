@@ -45,7 +45,7 @@
 | 무엇 | 파일 | 파생되는 것 |
 | --- | --- | --- |
 | L1 도구 | [`catalog/tools.toml`](../../catalog/tools.toml) | `environment.systemPackages` |
-| L2 프로필 | [`dots/`](../../dots) | chezmoi(dotfiles) + mise(도구) |
+| L2 프로필 | [Chezmoi 소스](../../home/chezmoi) | chezmoi(dotfiles) + mise(도구) |
 | 호스트·서비스 메타데이터 | [`nixos/hosts/mantle/vars.nix`](../../nixos/hosts/mantle/vars.nix) | disko 파티션, SSH 키, Tailscale 도메인, Tailscale Serve 엔드포인트, dsh 포트·workspace 경로 |
 | 시크릿 | `secrets/mantle.yaml` (sops 암호문, 커밋) | `/run/secrets/{tailscale_authkey,dsh_env,singbox_config}` |
 
@@ -301,7 +301,8 @@ git grep -nE 'tskey-auth-[A-Za-z0-9]{8,}|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY|AGE-
 - 서버의 공유 체크아웃에서 수정한 내용은 **호스트에서 `sudo just rebuild`**로 적용한다.
   개발 머신에서는 `just deploy <user>@<host>`를 쓸 수 있다. GitHub 동기화는 별도
   `git commit`/`git push`로 수행한다. 호스트 재빌드에 별도 릴리스 태그는 필요 없다.
-- `catalog/tools.toml`은 **L1(호스트 baseline)만** 담는다. 개발 도구는 `dots/dot_config/mise/config.toml`(L2)에 있다.
+- [호스트 baseline](../../catalog/tools.toml)은 운영 도구만 담는다. 개발 도구는 별도
+  [mise 설정](../../home/chezmoi/dot_config/mise/config.toml)에 있다.
   L1에 넣을지 판단하는 기준은 그 파일 머리말에 있다.
 - `vars.services`에 서비스를 추가하면 Tailscale Serve 엔드포인트가 자동으로 등록된다.
   dsh 컨테이너 안에서 도는 서비스는 `publishFromDsh = true`를 주면 호스트 루프백으로

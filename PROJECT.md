@@ -10,8 +10,9 @@
 ## 지금의 bedrock
 
 머신 기반 설정, 개인 홈 환경, 개발 도구와 프로젝트 진입점을 관리하는 저장소다. 현재 NixOS
-호스트 선언, Chezmoi·mise 사용자 환경, 비 NixOS 패키지 프로비저닝을 갖췄다. 임시 컨테이너의
-간결한 초기화와 팀 레포지토리에 설정을 인계하는 경로는 설계 중이다.
+호스트 선언, Chezmoi·mise 사용자 환경, 비 NixOS 패키지 프로비저닝을 갖췄다. Debian 12용
+[컨테이너 설치기](docs/installer.md)는 로컬에서 빌드할 수 있다. 팀 레포지토리에 설정을
+인계하는 경로는 설계 중이다.
 
 - 저장소: <https://github.com/njuyoung35/bedrock>
 - 최초 구축일: 2026-12-04 (Asia/Seoul)
@@ -23,6 +24,19 @@
 ---
 
 ## 연대기
+
+### 2026-12-10 — Debian 컨테이너는 단일 POSIX 설치기로 시작
+
+대화형 선택과 플래그를 같은 요청으로 해석하고, 공통 계획을 만든 뒤에만 적용한다. 터미널에서는
+Gum이 있으면 사용하고 없으면 번호 메뉴를 쓴다. 둘 다 제어 터미널에서 입력을 받는다.
+무인 적용은 명시한 `--profile`, `--tools`, `--apply`에만 반응한다. 설치기 자체는 POSIX `sh`이고,
+컨테이너에 mise·Chezmoi·Gum을 설치하지 않는다.
+
+`toolchains/apt.toml`은 개인 mise 선언의 일부를 apt 이름에 대응시킨다. [생성기](scripts/bake.py)가
+Bash 원본과 공용 alias를 포함한 단일 스크립트를 `_generated/`에 굽는다. 생성 파일은 커밋하지
+않는다. Chezmoi 소스는 `home/chezmoi/`로 이동했고, 선택 사항인 Bash 원본은 `home/container/`에
+격리했다. 기존 NixOS flake 및 범용 `provision.sh` 경로는 유지한다. 로컬 사용·검증은
+[컨테이너 설치기 안내](docs/installer.md)를 참고한다. 공개 Release는 별도 단계다.
 
 ### 2026-12-10 — bedrock 안내와 mantle 운영 절차를 분리
 
@@ -449,3 +463,4 @@ sops CLI는 관리자 age 키(`/root/.config/sops/age/keys.txt`)로 편집한다
 - 2026-12-06 — 비 NixOS 호스트 프로비저닝: 선언적 열거(packages.toml) +
   provision.sh. Nix 라우터 안은 폐기.
 - 2026-12-10 — 루트 안내를 사용 목적별로 개편하고 mantle 설치·운영 절차를 별도 가이드로 분리.
+- 2026-12-10 — Debian 12 컨테이너용 단일 POSIX 설치기와 대화형/무인 공통 계획 도입.

@@ -1,0 +1,6 @@
+# Debian 12 컨테이너에서 확인한 apt 대응 관계. 도구 선택과 버전 선언은
+# home/chezmoi/dot_config/mise/config.toml이 소유한다. apt는 배포판 버전을 쓴다.
+[tools]
+ripgrep = { package = "ripgrep", executable = "rg" }
+fd = { package = "fd-find", executable = "fdfind" }
+bat = { package = "bat", executable = "batcat" }

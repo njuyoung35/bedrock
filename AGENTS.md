@@ -32,7 +32,8 @@ bash scripts/host-context.sh
 | --- | --- | --- |
 | 호스트·서비스 SSoT | [nixos/hosts/mantle/vars.nix](nixos/hosts/mantle/vars.nix) | 값을 다른 파일에 복제하지 않는다 |
 | L1 도구 SSoT | [catalog/tools.toml](catalog/tools.toml) | `base.nix`가 직접 소비. 호스트 baseline만 |
-| L2 프로필 | [dots/](dots/) | chezmoi dotfiles + mise 도구. Nix 밖 계층 |
+| L2 프로필 | [home/chezmoi/](home/chezmoi/) | chezmoi dotfiles + mise 도구. Nix 밖 계층 |
+| 컨테이너 설치기 | [docs/installer.md](docs/installer.md) | `just build-installer` → `_generated/` 산출물. 대상은 별도의 Debian 컨테이너 |
 | 모듈 | [nixos/modules/](nixos/modules/) | base / networking / sops / power / remote-dev / apply-gateway / user-env / containers |
 | 제어면 | [justfile](justfile) | 호스트 전용 레시피는 `host-ready` 가드가 있다 |
 | 스크립트 | [scripts/](scripts/) | `host-context.sh`(컨텍스트 판정), `host-apply.sh`(재빌드 게이트), `user-env.sh`(L2 적용), `provision.sh`(비 NixOS 호스트/컨테이너 패키지) |
@@ -46,8 +47,9 @@ bash scripts/host-context.sh
 ## 2. 불변 규칙
 
 1. **SSoT를 지킨다.** 호스트/IP/포트/도메인/PARTUUID는 `vars.nix`, L1 도구는
-   `catalog/tools.toml`, L2 도구는 `dots/dot_config/mise/config.toml`에만 쓴다.
+   `catalog/tools.toml`, L2 도구는 `home/chezmoi/dot_config/mise/config.toml`에만 쓴다.
    층을 섞지 않는다 — 개발 도구를 L1(systemPackages)으로 되돌리지 않는다.
+   컨테이너용 `toolchains/apt.toml`은 설치 이름 매핑만 담고, `_generated/`는 추적하지 않는다.
 2. **평문 시크릿을 커밋하지 않는다.** `secrets/mantle.yaml`은 sops 암호문만. 복호화
    산출물(`*.dec.yaml`, `*.plain.yaml`, 키 파일)은 `.gitignore` 대상이다.
 3. **시스템 변경은 반드시 bedrock을 거친다.** 패키지 설치, 서비스 추가, 커널 파라미터,

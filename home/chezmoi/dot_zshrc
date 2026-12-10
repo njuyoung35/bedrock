@@ -72,12 +72,10 @@ if command -v fzf >/dev/null 2>&1; then
 fi
 
 # ── alias ──────────────────────────────────────────────────────────────────
-alias ls='eza'
-alias l='eza -l --group-directories-first'
-alias lt='eza -l --sort=newest'
-alias llt='eza -l --sort=newest --git --icons'
+if [ -r "$HOME/.config/shell/aliases.sh" ]; then
+  . "$HOME/.config/shell/aliases.sh"
+fi
 alias z='zoxide'
-alias rgi='rg -i'
 
 # bedrock 저장소로 바로 이동 (BEDROCK_DIR은 시스템이 주입한다)
 if [ -n "${BEDROCK_DIR:-}" ] && [ -d "$BEDROCK_DIR" ]; then

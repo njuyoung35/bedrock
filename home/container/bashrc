@@ -1,0 +1,11 @@
+# bedrock — 임시 컨테이너용 Bash 설정. 로그인 셸은 바꾸지 않는다.
+case $- in *i*) ;; *) return ;; esac
+
+HISTCONTROL=${HISTCONTROL:-ignoreboth}
+shopt -s histappend checkwinsize
+
+# @BEDROCK_ALIASES@
+
+if [ -r "$HOME/.bashrc.local" ]; then
+  . "$HOME/.bashrc.local"
+fi

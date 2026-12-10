@@ -14,10 +14,10 @@
 set -euo pipefail
 
 repo="${BEDROCK_DIR:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)}"
-dots="$repo/dots"
+source_dir="$repo/home/chezmoi"
 
-if [ ! -d "$dots" ]; then
-  echo "dots 디렉터리가 없습니다: $dots" >&2
+if [ ! -d "$source_dir" ]; then
+  echo "Chezmoi 소스 디렉터리가 없습니다: $source_dir" >&2
   exit 1
 fi
 
@@ -49,16 +49,16 @@ need chezmoi
 need mise
 
 echo "context=$context"
-echo "source=$dots"
+echo "source=$source_dir"
 echo "MISE_DATA_DIR=$MISE_DATA_DIR"
 
 # ── dotfiles ──────────────────────────────────────────────────────────────
 if [ "${DRY_RUN:-0}" = "1" ]; then
   echo "chezmoi apply --dry-run"
-  chezmoi --source="$dots" apply --dry-run --verbose
+  chezmoi --source="$source_dir" apply --dry-run --verbose
 else
   echo "chezmoi apply"
-  chezmoi --source="$dots" apply --verbose
+  chezmoi --source="$source_dir" apply --verbose
 fi
 
 # ── 도구 ──────────────────────────────────────────────────────────────────

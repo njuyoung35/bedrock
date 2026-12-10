@@ -1,4 +1,4 @@
-# bedrock — NixOS 서버 부트스트랩 제어면.
+# bedrock — 저장소 유지보수와 mantle 운영 진입점.
 # host 는 nixos/hosts/mantle/vars.nix 의 hostName 과 일치시킨다.
 # TARGET 규칙:
 #   deploy     <user>@<host>    (예: root@mantle, njuyoung35@mantle)
@@ -24,6 +24,14 @@ context:
 # L2 사용자 프로필 적용: dotfiles(chezmoi) + 도구(mise). 호스트/컨테이너 공용.
 user-env:
     bash "{{repo}}/scripts/user-env.sh"
+
+# 단일 컨테이너 설치기를 로컬 산출물로 굽는다(호스트에 적용하지 않음).
+build-installer:
+    python3 "{{repo}}/scripts/bake.py"
+
+# Fake apt와 임시 홈으로 계획·대화형·적용을 시험한다.
+test-installer:
+    python3 "{{repo}}/tests/test_installer.py"
 
 # 비 NixOS 호스트/컨테이너 패키지 계획을 출력한다(catalog/packages.toml).
 provision:
