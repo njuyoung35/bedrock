@@ -7,10 +7,10 @@ usage_error() { note "사용법: $* (--help 참고)"; exit 2; }
 usage() {
   printf 'bedrock · %s\n' "$build_id"
   printf '%s\n' \
-    '동작 범위: Debian 12 Docker/Podman 컨테이너. 적용은 컨테이너 root에서만.' \
+    '동작 범위: apt 기반 Linux(Debian·Ubuntu 등). 적용은 대상 환경의 root에서만.' \
     '' \
     '인자 없이 실행하면 터미널이 있는 경우 대화형 메뉴를 엽니다.' \
-    '  --profile container    컨테이너용 프로필 (적용 시 명시)' \
+    '  --profile container    apt 기반 Linux용 프로필 (적용 시 명시)' \
     '  --provider apt         apt 저장소의 배포판 버전 사용' \
     '  --tools ID,ID          설치할 도구 ID, 예: ripgrep,fd,bat' \
     '  --bashrc keep|create|block|replace  유지(기본) / 없을 때 생성 / 관리 블록 갱신 / 전체 교체' \
@@ -91,7 +91,7 @@ prepare_plan() {
     plan_bashrc
     blocked=$bashrc_block
     if [ -z "$blocked" ] && [ "$uid" != 0 ]; then
-      blocked='적용에는 컨테이너 root가 필요합니다. sudo를 자동 호출하지 않습니다.'
+      blocked='적용에는 대상 환경의 root가 필요합니다. sudo를 자동 호출하지 않습니다.'
     fi
   else
     bashrc_action=blocked
@@ -104,7 +104,7 @@ render_plan() {
     "build=$build_id" "profile=$profile" "provider=$provider" \
     "os=$kernel/$os_id/$os_version" "arch=$architecture" "container=$container" "uid=$uid" \
     "tools=$tools" "apt.install=$apt_install" "apt.present=$apt_present" \
-    "apt.unverified=$apt_unverified" "bashrc.mode=$bashrc_mode" "bashrc.action=$bashrc_action"
+    "apt.unavailable=$apt_unavailable" "bashrc.mode=$bashrc_mode" "bashrc.action=$bashrc_action"
   if [ -n "$apt_install" ]; then printf '%s\n' 'apt.dependencies=resolved-on-apply'; fi
   if [ -n "$bashrc_path" ]; then printf 'bashrc.path=%s\n' "$bashrc_path"; fi
   if [ -n "$blocked" ]; then printf 'blocked=%s\n' "$blocked"; fi
@@ -114,8 +114,15 @@ render_plan() {
 
 apply_plan() {
   [ -z "$blocked" ] || die "$blocked"
-  apply_apt
+  apt_status=0
+  # Bash settings are independent of any one tool. Apply them even if a
+  # package is unavailable or fails, then report the partial failure.
+  apply_apt || apt_status=$?
   apply_bashrc
+  if [ "$apt_status" -ne 0 ]; then
+    note '일부 도구를 설치하지 못했습니다. 성공한 도구와 Bash 설정은 반영됐습니다.'
+    exit "$apt_status"
+  fi
   note '적용을 마쳤습니다.'
 }
 

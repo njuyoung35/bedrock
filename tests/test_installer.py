@@ -18,6 +18,7 @@ CONTEXT = ("--profile", "container", "--provider", "apt")
 TOOLS = ("--tools", "ripgrep,fd,bat")
 PACKAGES = ("ripgrep", "fd-find", "bat")
 DEBIAN = 'ID=debian\nVERSION_ID="12"\nPRETTY_NAME="Debian GNU/Linux 12"\n'
+UBUNTU = 'ID=ubuntu\nVERSION_ID="22.04"\nPRETTY_NAME="Ubuntu 22.04.5 LTS"\n'
 ORIGINAL = b"# Original local config\nexport USER_SETTING='keep me'\n# No final newline"
 
 # Nothing inherits the caller's PATH. Notably absent: real apt, sudo, curl, etc.
@@ -28,7 +29,6 @@ ABSOLUTE_PACKAGE_TOOL = re.compile(
 HOST_PROBES = {
     b"/etc/os-release": b"./os-release",
     b"/usr/lib/os-release": b"./os-release.fallback",
-    b"/etc/NIXOS": b"./nixos-marker",
     b"/.dockerenv": b"./docker-marker",
     b"/run/.containerenv": b"./container-marker",
 }
@@ -399,12 +399,13 @@ class InstallerTests(unittest.TestCase):
         updates = [i for i, call in enumerate(calls) if call[0] == "apt-get" and "update" in call]
         installs = [i for i, call in enumerate(calls) if call[0] == "apt-get" and "install" in call]
         self.assertEqual(len(updates), 1, calls)
-        self.assertEqual(len(installs), 1, calls)
+        self.assertEqual(len(installs), 2, calls)
         self.assertLess(updates[0], installs[0], calls)
-        install = calls[installs[0]]
-        self.assertIn("--", install)
-        self.assertEqual(install[install.index("--") + 1:], ("fd-find", "bat"))
-        policies = [call for call in calls[updates[0] + 1:installs[0]]
+        self.assertEqual(
+            [calls[i][calls[i].index("--") + 1:] for i in installs],
+            [("fd-find",), ("bat",)],
+        )
+        policies = [call for call in calls[updates[0] + 1:]
                     if call[0] == "apt-cache" and "policy" in call]
         for package in ("fd-find", "bat"):
             self.assertTrue(any(package in call for call in policies), calls)
@@ -422,28 +423,34 @@ class InstallerTests(unittest.TestCase):
         before = fixture.home_snapshot()
         self.assert_plan(fixture.run(*args), install="", present=" ".join(PACKAGES),
                          action="unchanged")
-        self.assertEqual(fixture.calls("apt-get"), [calls[updates[0]], calls[installs[0]]])
+        self.assertEqual(
+            fixture.calls("apt-get"),
+            [calls[i] for i in (updates[0], *installs)],
+        )
         self.assertEqual(fixture.home_snapshot(), before)
 
-    def test_apt_failure_does_not_apply_bashrc(self):
-        for scenario, changes in (
-            ("update fails", {"fail_update": True}),
-            ("candidate disappears after update", {"unavailable_after": ["fd-find"]}),
-            ("install fails", {"fail_install": True}),
-        ):
+    def test_apt_failures_are_isolated_and_bashrc_still_applies(self):
+        cases = (
+            ("update fails, installs continue", {"fail_update": True}, 0, 3),
+            ("candidate disappears after update", {"unavailable_after": ["fd-find"]}, 1, 2),
+            ("every install fails", {"fail_install": True}, 1, 3),
+        )
+        for scenario, changes, expected_status, install_count in cases:
             with self.subTest(scenario=scenario):
                 fixture = self.fixture()
                 fixture.configure(**changes)
                 fixture.bashrc.write_bytes(ORIGINAL)
-                before = fixture.home_snapshot()
                 result = fixture.run(*CONTEXT, *TOOLS, "--bashrc", "replace", "--apply")
-                self.assert_rejected(result)
+                self.assertEqual(result.returncode, expected_status, diagnostics(result))
                 calls = fixture.calls("apt-get")
-                self.assertEqual(len(calls), 2 if changes.get("fail_install") else 1, calls)
+                self.assertEqual(len(calls), 1 + install_count, calls)
                 self.assertIn("update", calls[0])
-                if changes.get("fail_install"):
-                    self.assertIn("install", calls[1])
-                self.assertEqual(fixture.home_snapshot(), before)
+                installs = [call for call in calls[1:] if "install" in call]
+                self.assertEqual(len(installs), install_count, calls)
+                if scenario == "candidate disappears after update":
+                    self.assertFalse(any("fd-find" in call for call in installs), calls)
+                self.assertIn(b"# >>> BEDROCK >>>", fixture.bashrc.read_bytes())
+                self.assertEqual(len(list(fixture.home.glob(".bashrc.bedrock-bak.*"))), 1)
 
     def test_keep_and_create_do_not_touch_an_existing_bashrc(self):
         for option, action in (((), "keep"), (("--bashrc", "keep"), "keep"),
@@ -546,32 +553,59 @@ class InstallerTests(unittest.TestCase):
         self.assert_rejected(fixture.run(*args, "--apply"))
         self.assert_no_mutations(fixture, before)
 
-    def test_platform_and_root_guards_allow_preview_but_refuse_apply(self):
-        for scenario in ("non-root", "non-container", "nixos-marker", "unsupported-os", "non-linux"):
+    def test_non_root_can_preview_but_not_apply(self):
+        fixture = self.fixture()
+        fixture.configure(uid=1000)
+        before = fixture.home_snapshot()
+        args = (*CONTEXT, *TOOLS, "--bashrc", "create")
+        plan = fixture.run(*args, "--plan")
+        self.assert_plan(plan, action="create")
+        self.assertTrue(any(line.startswith(b"blocked=") for line in plan.stdout.splitlines()),
+                        diagnostics(plan))
+        self.assert_rejected(fixture.run(*args, "--apply"))
+        self.assert_no_mutations(fixture, before)
+
+    def test_aptless_and_non_linux_environments_are_blocked(self):
+        for scenario in ("aptless", "non-linux"):
             with self.subTest(scenario=scenario):
                 fixture = self.fixture()
-                if scenario == "non-root":
-                    fixture.configure(uid=1000)
-                elif scenario == "non-container":
-                    fixture.clear_probe(b"/.dockerenv")
-                elif scenario == "nixos-marker":
-                    fixture.set_probe(b"/etc/NIXOS")
-                elif scenario == "unsupported-os":
-                    fixture.set_probe(b"/etc/os-release", "ID=alpine\n")
-                elif scenario == "non-linux":
+                if scenario == "aptless":
+                    for command in ("apt-get", "apt-cache", "dpkg-query"):
+                        (fixture.bin / command).unlink()
+                else:
                     fixture.configure(kernel="Darwin")
                 before = fixture.home_snapshot()
                 args = (*CONTEXT, *TOOLS, "--bashrc", "create")
                 plan = fixture.run(*args, "--plan")
-                if scenario == "non-root":
-                    self.assert_plan(plan, action="create")
-                else:
-                    self.assert_plan(plan, install="", action="blocked")
-                    self.assertEqual(fixture.calls("apt-cache", "dpkg-query"), [])
+                self.assert_plan(plan, install="", present="", action="blocked")
                 self.assertTrue(any(line.startswith(b"blocked=") for line in plan.stdout.splitlines()),
                                 diagnostics(plan))
                 self.assert_rejected(fixture.run(*args, "--apply"))
-                self.assert_no_mutations(fixture, before)
+                self.assertNoMutations = self.assert_no_mutations(fixture, before)
+
+    def test_ubuntu_2204_and_non_container_are_supported(self):
+        for os_release, container in ((UBUNTU, True), (DEBIAN, False), (UBUNTU, False)):
+            with self.subTest(os=os_release.splitlines()[0], container=container):
+                fixture = self.fixture()
+                fixture.set_probe(b"/etc/os-release", os_release)
+                if not container:
+                    fixture.clear_probe(b"/.dockerenv")
+                plan = fixture.run(*CONTEXT, *TOOLS, "--bashrc", "create", "--plan")
+                self.assert_success(plan)
+                if "ubuntu" in os_release:
+                    self.assertIn(b"os=Linux/ubuntu/22.04", plan.stdout)
+                result = fixture.run(*CONTEXT, *TOOLS, "--bashrc", "create", "--apply")
+                self.assert_success(result)
+                self.assertTrue(fixture.bashrc.is_file())
+                installs = [call for call in fixture.calls("apt-get") if "install" in call]
+                self.assertEqual(len(installs), 3)
+
+    def test_plan_marks_packages_missing_from_the_apt_index(self):
+        fixture = self.fixture()
+        fixture.configure(unavailable_before=["bat"])
+        result = fixture.run(*CONTEXT, *TOOLS, "--plan")
+        self.assert_plan(result, install="ripgrep fd-find bat")
+        self.assertIn(b"apt.unavailable=bat", result.stdout)
 
     def test_alternate_os_release_and_container_markers(self):
         fixture = self.fixture()
@@ -626,10 +660,13 @@ class InstallerTests(unittest.TestCase):
         result = fixture.run()
         self.assert_plan(result, action="create")
         self.assertTrue(fixture.bashrc.is_file())
-        update, install = fixture.calls("apt-get")
-        self.assertIn("update", update)
-        self.assertIn("install", install)
-        self.assertEqual(install[install.index("--") + 1:], PACKAGES)
+        calls = fixture.calls("apt-get")
+        self.assertIn("update", calls[0])
+        installs = [call for call in calls if "install" in call]
+        self.assertEqual(
+            [call[call.index("--") + 1:] for call in installs],
+            [(package,) for package in PACKAGES],
+        )
 
     def test_gum_wizard_plan_matches_flags_without_confirming(self):
         fixture = self.fixture()

@@ -6,7 +6,7 @@
 
 ## 한 줄로 시작
 
-Debian 12 컨테이너에서는 릴리스된 설치기를 `curl`로 바로 실행한다. 터미널에서 인자 없이
+apt를 쓰는 Linux(예: Debian 12, Ubuntu 22.04)에서는 릴리스된 설치기를 `curl`로 바로 실행한다. 터미널에서 인자 없이
 실행하면 도구와 Bash 설정을 묻고, 자동화에서는 플래그를 `sh -s --` 뒤에 넘긴다.
 
 ```sh
@@ -25,7 +25,7 @@ curl -fsSL https://github.com/njuyoung35/bedrock/releases/latest/download/bedroc
 | 하고 싶은 일 | 현재 경로 |
 | --- | --- |
 | 개인 홈 설정과 개발 도구 적용 | [사용자 환경](#사용자-환경) — Chezmoi + mise |
-| Debian 12 컨테이너에 도구 몇 개 설치 | [컨테이너 설치기](docs/installer.md) — POSIX `sh`, 텍스트 메뉴 또는 플래그 |
+| apt 기반 Linux에 도구 몇 개 설치 | [apt 기반 설치기](docs/installer.md) — POSIX `sh`, 텍스트 메뉴 또는 플래그 |
 | 비 NixOS 환경에서 기본 패키지 확인·설치 | [비 NixOS 패키지 프로비저닝](#비-nixos-패키지-프로비저닝) |
 | mantle 설치·재설치·운영 | [mantle NixOS 가이드](docs/hosts/mantle.md) — USB 설치, 첫 부팅, 시크릿, Tailscale, dsh |
 | 저장소 편집·검증·배포 | [작업 규칙과 실행 컨텍스트](AGENTS.md) |
@@ -45,8 +45,8 @@ bash scripts/user-env.sh            # 실제 적용 (just user-env와 같은 경
 ## 비 NixOS 패키지 프로비저닝
 
 [배포판별 패키지 목록](catalog/_packages.toml)을 읽는 기존 경로다. 영구 호스트에서는 목록을
-참고해 직접 설치한다. Debian 12 컨테이너에서 도구를 고르고 Bash 설정을 적용하려면
-[새 컨테이너 설치기](docs/installer.md)를 사용한다.
+참고해 직접 설치한다. apt 기반 Linux에서 도구를 고르고 Bash 설정을 적용하려면
+[새 apt 기반 설치기](docs/installer.md)를 사용한다.
 
 ```bash
 bash scripts/provision.sh               # 계획만 출력 (just provision과 같음)
@@ -76,5 +76,5 @@ just check-catalog            # 도구 인벤토리와 mise·apt 매핑 일치 �
 
 - **팀 프로젝트:** 개인 설정을 빼고 도구 선언과 작업 진입점만 배치해, 이후 팀 저장소가 소유하는 번들.
 
-[Debian 컨테이너 설치기](docs/installer.md)는 로컬 빌드와 `v*` 태그 릴리스 경로를 모두 지원한다.
+[apt 기반 apt 기반 설치기](docs/installer.md)는 로컬 빌드와 `v*` 태그 릴리스 경로를 모두 지원한다.
 첫 릴리스는 아직 태그를 푸시하지 않아 발행 전이다.

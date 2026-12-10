@@ -35,15 +35,15 @@ detect_environment() {
     done <"$os_release"
   fi
 
+  # Distros differ; apt itself is the contract. The container marker and
+  # os-release values are reported as context, not used as a gate.
   apt_block=
-  if [ "$kernel" != Linux ] || [ -e /etc/NIXOS ] || [ "$os_id" != debian ] || [ "$os_version" != 12 ]; then
-    apt_block='Debian 12 컨테이너만 지원합니다.'
-  elif [ "$container" != detected ]; then
-    apt_block='Docker/Podman 컨테이너 표식을 찾지 못했습니다.'
+  if [ "$kernel" != Linux ]; then
+    apt_block='Linux에서만 지원합니다.'
   else
     for needed in apt-get apt-cache dpkg-query; do
       if ! command -v "$needed" >/dev/null 2>&1; then
-        apt_block="필수 명령이 없습니다: $needed"
+        apt_block="apt 기반 환경이 아닙니다: $needed 없음"
         break
       fi
     done
@@ -67,7 +67,7 @@ apt_has_candidate() (
 plan_apt() {
   apt_install=
   apt_present=
-  apt_unverified=
+  apt_unavailable=
   [ -z "$apt_block" ] || return 0
   while IFS=' ' read -r apt_tool apt_package apt_executable; do
     case ,$tools, in *,"$apt_tool",*) ;; *) continue ;; esac
@@ -76,7 +76,7 @@ plan_apt() {
     else
       apt_install=${apt_install:+$apt_install }$apt_package
       if ! apt_has_candidate "$apt_package"; then
-        apt_unverified=${apt_unverified:+$apt_unverified }$apt_package
+        apt_unavailable=${apt_unavailable:+$apt_unavailable }$apt_package
       fi
     fi
   done <<EOF_APT_TABLE
@@ -86,20 +86,28 @@ EOF_APT_TABLE
 
 apply_apt() (
   [ -n "$apt_install" ] || return 0
-  apt-get -o APT::Update::Error-Mode=any update </dev/null >&2 || die 'apt 목록 갱신에 실패했습니다. 도구나 홈 설정을 적용하지 않았습니다.'
+  status=0
+  if ! apt-get -o APT::Update::Error-Mode=any update </dev/null >&2; then
+    note 'apt 목록 갱신에 실패했습니다. 기존 목록으로 계속합니다.'
+  fi
 
-  # Recheck against the refreshed indexes before installing anything. Never
-  # silently substitute another provider, package, or subset.
-  set --
+  # Install one package at a time so one bad tool cannot block the others.
   for package in $apt_install; do
-    if ! apt_package_present "$package"; then
-      apt_has_candidate "$package" || die "현재 apt 저장소에 설치 후보가 없습니다: $package"
-      set -- "$@" "$package"
+    if apt_package_present "$package"; then
+      continue
+    fi
+    if ! apt_has_candidate "$package"; then
+      note "건너뜀(후보 없음): $package"
+      status=1
+      continue
+    fi
+    note "설치: $package"
+    if ! DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --no-remove \
+      -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
+      -- "$package" </dev/null >&2; then
+      note "실패: $package (다른 도구는 계속)"
+      status=1
     fi
   done
-  [ "$#" -gt 0 ] || return 0
-
-  DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --no-remove \
-    -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
-    -- "$@" </dev/null >&2 || die 'apt 설치에 실패했습니다. 패키지가 일부 변경됐을 수 있으며 Bash 설정은 적용하지 않았습니다.'
+  return "$status"
 )

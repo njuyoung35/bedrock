@@ -9,8 +9,8 @@
 ## 지금의 bedrock
 
 머신 기반 설정, 개인 홈 환경, 개발 도구와 프로젝트 진입점을 관리하는 저장소다. 현재 NixOS
-호스트 선언, Chezmoi·mise 사용자 환경, 비 NixOS 패키지 프로비저닝을 갖췄다. Debian 12용
-[컨테이너 설치기](docs/installer.md)는 로컬에서 빌드할 수 있고, `v*` 태그를 푸시하면
+호스트 선언, Chezmoi·mise 사용자 환경, 비 NixOS 패키지 프로비저닝을 갖췄다. apt 기반 Linux용
+[apt 기반 설치기](docs/installer.md)는 로컬에서 빌드할 수 있고, `v*` 태그를 푸시하면
 CI와 [release 워크플로](.github/workflows/release.yml)가 테스트한 단일 산출물과 체크섬을
 발행한다. 팀 레포지토리에 설정을 인계하는 경로는 설계 중이다.
 

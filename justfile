@@ -25,7 +25,7 @@ context:
 user-env:
     bash "{{repo}}/scripts/user-env.sh"
 
-# 단일 컨테이너 설치기를 로컬 산출물로 굽는다(호스트에 적용하지 않음).
+# 단일 apt 기반 설치기를 로컬 산출물로 굽는다(호스트에 적용하지 않음).
 build-installer:
     python3 "{{repo}}/scripts/bake.py"
 
